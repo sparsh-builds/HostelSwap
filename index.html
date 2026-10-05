@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HostelSwap</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+</head><body><div class="wrap">
+<header><div class="logo">Hostel<span>Swap</span></div><div class="row" id="nav"></div></header>
+<div class="hero"><h1>Hostel chhodna hai?<br>Saaman aage badhao.</h1><p>Photo aur bill ke saath list karo. Sold ho jaye to hata do.</p></div>
+<div class="bar"><input id="q" placeholder="Search: cooler, books..." aria-label="Search">
+<select id="f" aria-label="Type"><option value="all">Sab</option><option value="free">Sirf Free</option><option value="sell">Sirf Sell</option></select></div>
+<div id="list" class="grid"></div>
+<button class="btn ghost more" id="more" data-act="more" hidden>Aur dikhao</button>
+</div><div id="modal" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div>
+<div id="toast" role="status"></div><script type="module" src="/src/main.js"></script></body></html>

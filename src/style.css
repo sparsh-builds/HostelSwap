@@ -1,0 +1,46 @@
+
+:root{--bg:#F6F5FB;--card:#fff;--ink:#1B1F4B;--mute:#686C92;--line:#E2E1F0;--acc:#FFB400;--free:#0B8F68;--bad:#D6455D;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12142B;--card:#1D2046;--ink:#EEF0FF;--mute:#A0A4CC;--line:#2E3262;--free:#35D3A1}}
+:root[data-theme=dark]{--bg:#12142B;--card:#1D2046;--ink:#EEF0FF;--mute:#A0A4CC;--line:#2E3262;--free:#35D3A1}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 'DM Sans',system-ui,sans-serif}
+h1,h2,h3{font-family:'Bricolage Grotesque',system-ui,sans-serif;margin:0;line-height:1.1}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1000px;margin:0 auto;padding:16px}
+header,.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}header{justify-content:space-between}
+.logo{font:800 26px 'Bricolage Grotesque',sans-serif}.logo span{background:var(--acc);color:#1B1F4B;padding:0 8px;border-radius:8px;margin-left:2px}
+.hero{margin:22px 0 10px}.hero h1{font-size:clamp(30px,6vw,52px);font-weight:800}.hero p{color:var(--mute);margin:8px 0 0;max-width:52ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+.bar input,.bar select,.f{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+.bar input{flex:1;min-width:160px}
+.f{width:100%;margin:4px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;text-align:left;padding:0;transition:transform .15s}
+.card:hover{transform:translateY(-3px)}
+.pic{height:150px;display:grid;place-items:center;font-size:56px;background:var(--line)}
+.pic img{width:100%;height:100%;object-fit:cover}
+.cb{padding:12px 14px 14px}.cb h3{font-size:18px}
+.meta{color:var(--mute);font-size:13px}
+.price{font:800 22px 'Bricolage Grotesque',sans-serif;margin-top:6px}.price s{font:400 13px 'DM Sans';color:var(--mute);margin-left:6px}.price.free{color:var(--free)}
+.btn{border:0;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-weight:700;text-decoration:none;display:inline-block}
+.btn.acc{background:var(--acc);color:#1B1F4B}.btn.ghost{background:none;border:1px solid var(--line);color:var(--ink)}.btn.bad{background:var(--bad);color:#fff}.btn.sm{padding:5px 11px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:wait}
+.empty{text-align:center;color:var(--mute);padding:40px 10px}
+#modal{position:fixed;inset:0;background:rgba(10,12,40,.6);display:none;align-items:flex-end;justify-content:center;z-index:5}
+#modal.open{display:flex}
+.sheet{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px;animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+@media(min-width:640px){#modal{align-items:center}.sheet{border-radius:22px}}
+.main-img{width:100%;height:260px;object-fit:contain;background:var(--line);border-radius:14px;margin-top:10px}
+.thumbs{display:flex;gap:8px;overflow-x:auto;margin:8px 0}
+.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:2px solid transparent;flex:none;cursor:pointer}
+.thumbs img.on{border-color:var(--acc)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0}
+.prev{display:flex;gap:6px;flex-wrap:wrap}.prev img{width:52px;height:52px;object-fit:cover;border-radius:8px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
+#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.more{display:block;margin:20px auto}.more[hidden]{display:none}
