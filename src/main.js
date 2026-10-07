@@ -4,16 +4,17 @@ import * as ui from './ui.js'
 import { listItems, createItem, deleteItem, getItem, PAGE } from './items.js'
 import { signIn, signUp, verifyCode, forgot, setPassword, logout } from './auth.js'
 import * as x from './extras.js'
+import * as acct from './account.js'
 
 const $ = s => document.querySelector(s)
 // STATE: poore app ka data ek jagah. Badlo, phir load()/paint() chalao.
-const S = { user: null, items: [], cursor: null, more: false, busy: false, view: 'all', q: '', type: 'all', openId: null, gal: 0, mode: 'login', vtype: 'signup', mail: '', pending: null, extra: null, revealed: new Set(), tab: 'home', cat: 'all', events: [], notes: [], nq: '', admin: false }
+const S = { user: null, items: [], cursor: null, more: false, busy: false, view: 'all', q: '', type: 'all', openId: null, gal: 0, mode: 'login', vtype: 'signup', mail: '', pending: null, extra: null, revealed: new Set(), tab: 'home', cat: 'all', events: [], notes: [], nq: '', admin: false, saved: new Set(), profile: null, unread: 0, sub: 'ads', myItems: [], savedItems: [], notifs: [] }
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2400) }
 const show = html => { $('#sheet').innerHTML = html; $('#modal').classList.add('open') }
 const hide = () => { $('#modal').classList.remove('open'); S.openId = null; history.replaceState(null, '', location.pathname) }
 const open = () => S.items.find(i => i.id === S.openId) || S.extra
-function paint() { $('#nav').innerHTML = ui.nav(S); $('#chips').innerHTML = ui.chips(S); $('#tabs').innerHTML = ui.tabs(S); $('#list').innerHTML = S.busy && !S.items.length ? ui.skeleton() : ui.cards(S.items); $('#more').hidden = !S.more }
+function paint() { $('#nav').innerHTML = ui.nav(S); $('#chips').innerHTML = ui.chips(S); $('#tabs').innerHTML = ui.tabs(S); $('#list').innerHTML = S.busy && !S.items.length ? ui.skeleton() : ui.cards(S.items, S); $('#more').hidden = !S.more }
 
 async function load(reset) {
   if (S.busy) return; S.busy = true
@@ -44,6 +45,25 @@ document.addEventListener('click', async e => {
   else if (a === 'mine') { S.view = S.view === 'mine' ? 'all' : 'mine'; S.tab = 'home'; hide(); showTab(); load(true) }
   else if (a === 'open') { S.openId = b.dataset.id; S.gal = 0; show(ui.detail(open(), S, 0)); history.replaceState(null, '', '#item=' + S.openId) }
   else if (a === 'tab') { S.tab = b.dataset.t; showTab() }
+  else if (a === 'save') toggleSave(b.dataset.id)
+  else if (a === 'sub') { S.sub = b.dataset.v; loadMe() }
+  else if (a === 'theme') toggleTheme()
+  else if (a === 'editprof') show(acct.profForm(S.profile || {}))
+  else if (a === 'saveprof') {
+    const ph = v('p_m'); if (v('p_n').length < 2) return toast('Enter your name'); if (ph && !/^\d{10}$/.test(ph)) return toast('Enter a 10-digit mobile number')
+    b.disabled = true
+    try { S.profile = await acct.saveProfile(S.user.id, { name: v('p_n'), block: v('p_b'), phone: ph || null }, $('#p_a').files[0], S.profile?.avatar); hide(); toast('Profile saved'); loadMe() }
+    catch (err) { toast('Could not save profile'); b.disabled = false }
+  } else if (a === 'setprice') {
+    const id = b.dataset.id, val = +$('#pr_' + id).value; if (!(val >= 0 && val <= 100000)) return toast('Enter a valid price'); b.disabled = true
+    try { await acct.setPrice(id, val); toast('Price updated. People who saved it get an alert.'); loadMe() } catch (err) { toast('Could not update the price'); b.disabled = false }
+  } else if (a === 'delad') {
+    if (!confirm('Remove this ad permanently?')) return
+    try { await deleteItem(S.myItems.find(i => i.id === b.dataset.id)); toast('Ad removed'); loadMe() } catch (err) { toast('Could not remove it') }
+  } else if (a === 'opennotif') {
+    try { S.extra = S.items.find(i => i.id === b.dataset.id) || await getItem(b.dataset.id, true); if (!S.extra) return toast('This item is no longer available'); S.openId = S.extra.id; S.gal = 0; show(ui.detail(S.extra, S, 0)) }
+    catch (err) { toast('Could not open the item') }
+  }
   else if (a === 'me') S.user ? show(ui.me(S)) : (S.mode = 'login', show(ui.loginForm(S)))
   else if (a === 'cat') { S.cat = S.cat === b.dataset.v ? 'all' : b.dataset.v; load(true) }
   else if (a === 'type') { S.type = b.dataset.v; load(true) }
@@ -115,7 +135,7 @@ document.addEventListener('click', async e => {
 // Login/logout hote hi apne aap list refresh (phone dikhna/chhupna). Pehli baar bhi yahi chalta hai.
 supabase.auth.onAuthStateChange((_ev, session) => {
   S.user = session?.user ?? null; if (!S.user) S.view = 'all'; load(true).then(openHash)
-  setTimeout(async () => { S.admin = await x.isAdmin(S.user?.id); paint(); if (S.tab === 'events') loadEvents() }, 0)   // callback ke andar await nahi, isliye setTimeout
+  setTimeout(async () => { await loadUserData(); paint(); if (S.tab === 'events') loadEvents(); if (S.tab === 'me') loadMe() }, 0)   // callback ke andar await nahi, isliye setTimeout
 })
 
 // Live checklist: har key press par rules green/grey hote hain
@@ -146,12 +166,12 @@ function burst() {
 function add() {
   if (!S.user) { S.mode = 'login'; return show(ui.loginForm(S)) }
   if (S.tab === 'events') return S.admin ? show(x.eventForm()) : toast('Only admins and club heads can post events')
-  show(S.tab === 'notes' ? x.noteForm() : ui.form())
+  show(S.tab === 'notes' ? x.noteForm() : ui.form(S.profile || {}))
 }
 function showTab() {
-  ['home', 'events', 'notes'].forEach(t => { $('#' + t).hidden = t !== S.tab })
+  ['home', 'events', 'notes', 'me'].forEach(t => { $('#' + t).hidden = t !== S.tab })
   paint(); scrollTo(0, 0)
-  if (S.tab === 'events') loadEvents(); if (S.tab === 'notes') loadNotes()
+  if (S.tab === 'events') loadEvents(); if (S.tab === 'notes') loadNotes(); if (S.tab === 'me') loadMe()
 }
 async function loadEvents() { try { S.events = await x.listEvents() } catch (e) { toast('Could not load events') } $('#evlist').innerHTML = x.eventCards(S.events, S) }
 async function loadNotes() { try { S.notes = await x.listNotes(S.nq) } catch (e) { toast('Could not load notes') } $('#nlist').innerHTML = x.noteCards(S.notes, S) }
@@ -161,3 +181,31 @@ async function openHash() {
   try { S.extra = S.items.find(i => i.id === id) || await getItem(id, !!S.user) } catch (e) { return }
   if (S.extra) { S.openId = id; S.gal = 0; show(ui.detail(open(), S, 0)) }
 }
+
+// ---- account: saved items, alerts, dashboard ----
+async function loadUserData() {
+  if (!S.user) { S.admin = false; S.saved = new Set(); S.profile = null; S.unread = 0; return }
+  try { [S.admin, S.saved, S.profile, S.unread] = await Promise.all([x.isAdmin(S.user.id), acct.savedIds(), acct.getProfile(S.user.id), acct.unreadCount()]) } catch (e) {}
+}
+async function loadMe() {
+  if (S.user) try {
+    if (S.sub === 'ads') S.myItems = await listItems({ cursor: null, q: '', type: 'all', cat: 'all', ownerId: S.user.id, loggedIn: true })
+    else if (S.sub === 'saved') S.savedItems = await acct.listSaved()
+    else { S.notifs = await acct.listNotifs(); if (S.unread) { await acct.markRead(); S.unread = 0; $('#tabs').innerHTML = ui.tabs(S) } }   // list memory mein hai, to unread highlight is baar dikhega
+  } catch (e) { toast('Could not load your dashboard') }
+  $('#medash').innerHTML = acct.dash(S)
+}
+async function toggleSave(id) {
+  if (!S.user) { S.mode = 'login'; return show(ui.loginForm(S)) }
+  const on = !S.saved.has(id); on ? S.saved.add(id) : S.saved.delete(id)
+  document.querySelectorAll(`[data-act="save"][data-id="${id}"]`).forEach(el => el.classList.toggle('on', on))   // turant dikhao, server baad mein
+  try { await acct.setSaved(S.user.id, id, on); if (S.tab === 'me') loadMe() }
+  catch (e) { on ? S.saved.delete(id) : S.saved.add(id); toast('Could not save. Try again.'); paint() }
+}
+function toggleTheme() {
+  const d = document.documentElement, dark = d.dataset.theme === 'dark' || (!d.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches)
+  d.dataset.theme = dark ? 'light' : 'dark'; try { localStorage.setItem('theme', d.dataset.theme) } catch (e) {}
+}
+try { const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t } catch (e) {}
+// har minute naye alerts check (tab dikh raha ho tabhi)
+setInterval(async () => { if (!S.user || document.hidden) return; try { S.unread = await acct.unreadCount(); $('#tabs').innerHTML = ui.tabs(S) } catch (e) {} }, 60000)

@@ -1,7 +1,7 @@
 import { supabase } from './supabase.js'
 export const PAGE = 20
 // Phone column anon ke liye band hai (SQL mein revoke), isliye logout user columns ki list deta hai.
-const PUB = 'id,created_at,owner_id,title,cat,type,price,orig,cond,seller_name,photos,docs'
+export const PUB = 'id,created_at,owner_id,title,cat,type,price,orig,cond,seller_name,photos,docs'
 export const imgUrl = p => supabase.storage.from('photos').getPublicUrl(p).data.publicUrl
 
 // Keyset pagination: "is time se purane 20 do". OFFSET se tez, kyunki lakhon rows skip nahi karni padti.
@@ -17,11 +17,11 @@ export async function listItems({ cursor, q, type, cat, ownerId, loggedIn }) {
   return data
 }
 
-function compress(file) {   // 900px, jpeg 70%: ~100KB. Bandwidth aur storage dono bachta hai
+export function compress(file, max = 900) {   // 900px, jpeg 70%: ~100KB. Bandwidth aur storage dono bachta hai
   return new Promise((res, rej) => {
     const img = new Image()
     img.onload = () => {
-      const k = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas')
+      const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas')
       c.width = img.width * k; c.height = img.height * k
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
       c.toBlob(b => res(b), 'image/jpeg', 0.7); URL.revokeObjectURL(img.src)

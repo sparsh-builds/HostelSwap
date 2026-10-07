@@ -5,8 +5,8 @@ const pt = i => i.type === 'free' ? 'Free' : '₹' + i.price
 
 export const nav = S => S.user ? '' : `<button class="btn acc sm" data-act="login">Login</button>`
 
-export const cards = items => items.map(i => `<button class="card" data-act="open" data-id="${i.id}">
-  <div class="pic">${i.type === 'free' ? '<span class="badge">FREE</span>' : ''}${i.photos[0] ? `<img src="${esc(imgUrl(i.photos[0]))}" alt="${esc(i.title)}" loading="lazy" decoding="async">` : EMOJI[i.cat]}</div>
+export const cards = (items, S = {}) => items.map(i => `<button class="card" data-act="open" data-id="${i.id}">
+  <div class="pic"><span class="heart ${S.saved?.has(i.id) ? 'on' : ''}" data-act="save" data-id="${i.id}" role="button" aria-label="Save">♥</span>${i.type === 'free' ? '<span class="badge">FREE</span>' : ''}${i.photos[0] ? `<img src="${esc(imgUrl(i.photos[0]))}" alt="${esc(i.title)}" loading="lazy" decoding="async">` : EMOJI[i.cat]}</div>
   <div class="cb"><h3>${esc(i.title)}</h3><div class="meta">${esc(i.cat)} · ${ago(i.created_at)}${i.docs.length ? ' · 🧾 bill' : ''}</div>
   <div class="price ${i.type === 'free' ? 'free' : ''}">${pt(i)}${i.type === 'sell' && i.orig ? `<s>₹${i.orig}</s>` : ''}${off(i)}</div></div></button>`).join('')
   || '<div class="empty" style="grid-column:1/-1">Nothing here yet.</div>'
@@ -18,7 +18,7 @@ export function detail(i, S, gal) {
   <div class="meta">${esc(i.cat)} · ${esc(i.cond || '')}</div>
   ${cur ? `<img class="main-img" src="${esc(imgUrl(cur))}" alt="Item ki photo"><div class="thumbs">${all.map((u, k) => `<img src="${esc(imgUrl(u))}" class="${k === gal ? 'on' : ''}" data-act="gal" data-k="${k}" loading="lazy" alt="${k >= i.photos.length ? 'Bill' : 'Photo'} ${k + 1}">`).join('')}</div>` : ''}
   ${i.docs.length ? `<div class="meta">The last ${i.docs.length} image(s) are the bill / proof.</div>` : ''}
-  <div style="margin-top:10px"><a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(i.title + ' - ' + pt(i) + ' on HostelSwap: ' + location.origin + '/#item=' + i.id)}">Share on WhatsApp</a></div>
+  <div class="row" style="margin-top:10px"><button class="btn ghost sm ${S.saved?.has(i.id) ? 'on' : ''}" data-act="save" data-id="${i.id}">♥ Save</button><a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(i.title + ' - ' + pt(i) + ' on HostelSwap: ' + location.origin + '/#item=' + i.id)}">Share on WhatsApp</a></div>
   ${mine ? '' : S.revealed.has(i.id) && i.phone
     ? `<div class="box reveal"><b>${esc(i.seller_name)}</b><div class="meta">${esc(i.phone)}</div>
        <div class="row" style="margin-top:8px"><a class="btn acc" href="tel:+91${esc(i.phone)}">📞 Call</a>
@@ -28,7 +28,7 @@ export function detail(i, S, gal) {
   ${mine ? `<div class="box"><b>This is your listing</b><div class="meta">Remove it once it is sold.</div><button class="btn bad" data-act="del" style="margin-top:6px">Mark sold / Remove</button></div>` : ''}`
 }
 
-export const form = () => `<div class="row" style="justify-content:space-between"><h2>List an item</h2><button class="btn ghost sm" data-act="close">✕</button></div>
+export const form = (p = {}) => `<div class="row" style="justify-content:space-between"><h2>List an item</h2><button class="btn ghost sm" data-act="close">✕</button></div>
   <label>Item name<input class="f" id="a_t" maxlength="60"></label>
   <div class="row"><label style="flex:1">Category<select class="f" id="a_c">${Object.keys(EMOJI).map(c => `<option>${c}</option>`).join('')}</select></label>
   <label style="flex:1">Type<select class="f" id="a_ty"><option value="sell">For sale</option><option value="free">Free</option></select></label></div>
@@ -37,8 +37,8 @@ export const form = () => `<div class="row" style="justify-content:space-between
   <label>Condition<input class="f" id="a_d" maxlength="60" placeholder="e.g. 1 year old, works fine"></label>
   <label>Item photos (1 to 4)<input class="f" id="a_ph" type="file" accept="image/*" multiple></label><div class="prev" id="prev"></div>
   <label>Bill / proof (max 2, optional)<input class="f" id="a_dc" type="file" accept="image/*" multiple></label>
-  <div class="row"><label style="flex:2">Your name (+ block)<input class="f" id="a_n" maxlength="40"></label>
-  <label style="flex:1">Mobile (10 digits)<input class="f" id="a_m" inputmode="numeric" maxlength="10"></label></div>
+  <div class="row"><label style="flex:2">Your name (+ block)<input class="f" id="a_n" maxlength="40" value="${esc(p.name ? p.name + (p.block ? ', ' + p.block : '') : '')}"></label>
+  <label style="flex:1">Mobile (10 digits)<input class="f" id="a_m" inputmode="numeric" maxlength="10" value="${esc(p.phone || '')}"></label></div>
   <button class="btn acc" id="go" data-act="create" style="width:100%">Publish listing</button>`
 
 export const loginForm = S => {
@@ -77,7 +77,7 @@ export const chips = S => [['all', 'Everything'], ['free', '🎁 Free'], ['sell'
   + '<span class="sep"></span>' + Object.entries(EMOJI).map(([c, e]) => `<button class="${S.cat === c ? 'on' : ''}" data-act="cat" data-v="${c}">${e} ${c}</button>`).join('')
 // Bottom bar: phone par angoothe ke paas
 export const tabs = S => [['home', '🏠', 'Home'], ['events', '🏆', 'Events']].map(([t, ic, l]) => `<button class="${S.tab === t ? 'on' : ''}" data-act="tab" data-t="${t}"><i>${ic}</i>${l}</button>`).join('')
-  + `<button class="plus" data-act="add" aria-label="Add">＋</button><button class="${S.tab === 'notes' ? 'on' : ''}" data-act="tab" data-t="notes"><i>📚</i>Notes</button><button data-act="me"><i>👤</i>${S.user ? 'Me' : 'Login'}</button>`
+  + `<button class="plus" data-act="add" aria-label="Add">＋</button><button class="${S.tab === 'notes' ? 'on' : ''}" data-act="tab" data-t="notes"><i>📚</i>Notes</button><button class="${S.tab === 'me' ? 'on' : ''}" data-act="tab" data-t="me"><i>👤</i>Me${S.unread ? `<b class="dot">${S.unread}</b>` : ''}</button>`
 export const me = S => `<div class="row" style="justify-content:space-between"><h2>Your account</h2><button class="btn ghost sm" data-act="close">✕</button></div>
   <p class="meta">${esc(S.user.email)}${S.admin ? ' · admin' : ''}</p><div class="row"><button class="btn acc" data-act="mine">${S.view === 'mine' ? 'Show all items' : 'My listings'}</button><button class="btn ghost" data-act="logout">Log out</button></div>`
 export const success = t => `<h2>🎉 Your listing is live</h2><p class="meta">Share it in your hostel group so it sells faster.</p><div class="row" style="margin-top:12px">

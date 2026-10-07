@@ -102,3 +102,19 @@ header{position:sticky;top:0;z-index:4;margin:-16px -16px 0;padding:12px 16px;ba
 .date b{display:block;font:800 26px 'Bricolage Grotesque',sans-serif}.evb{flex:1}.evb p{margin:6px 0 10px;color:var(--mute);font-size:14px}
 .prev{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 10px}.prev img{width:56px;height:56px;object-fit:cover;border-radius:10px}
 textarea.f{font:inherit;color:inherit;resize:vertical}
+
+/* Round 1: hearts, profile, dashboard */
+.heart{position:absolute;top:10px;right:10px;z-index:2;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.92);color:#9aa0c0;font-size:19px;box-shadow:0 4px 12px rgba(0,0,0,.2);transition:transform .15s,color .15s}
+.heart:hover{transform:scale(1.12)}.heart.on{color:#e11d48;animation:beat .35s}@keyframes beat{50%{transform:scale(1.4)}}
+.btn[data-act=save].on{color:#e11d48;border-color:#e11d48}
+.dot{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:#e11d48;color:#fff;font-size:11px;font-weight:800;text-align:center;padding:0 5px;margin-left:4px}
+#tabs button{position:relative}#tabs .dot{position:absolute;top:0;right:4px;margin:0}
+.prof{display:flex;gap:14px;align-items:center;margin:22px 0 14px}
+.avatar{flex:none;width:68px;height:68px;border-radius:50%;background:var(--acc);color:#1B1F4B;display:grid;place-items:center;font:800 28px 'Bricolage Grotesque',sans-serif;overflow:hidden;box-shadow:var(--sh)}.avatar img{width:100%;height:100%;object-fit:cover}
+.pi{flex:1;min-width:0}.pi h2{font-size:24px}
+.subs{display:flex;gap:8px;margin:6px 0 14px}.subs button{flex:1;position:relative;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:9px;font-weight:700}.subs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ad{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:10px;box-shadow:var(--sh)}
+.th{flex:none;width:64px;height:64px;border-radius:12px;background:var(--line);display:grid;place-items:center;font-size:28px;overflow:hidden}.th img{width:100%;height:100%;object-fit:cover}
+.adb{flex:1;min-width:0}.pr{width:110px;margin:0;padding:6px 10px}
+.notif{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.notif.unread{border-color:var(--acc);box-shadow:0 0 0 3px rgba(255,180,0,.25)}
