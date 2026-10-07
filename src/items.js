@@ -5,10 +5,11 @@ const PUB = 'id,created_at,owner_id,title,cat,type,price,orig,cond,seller_name,p
 export const imgUrl = p => supabase.storage.from('photos').getPublicUrl(p).data.publicUrl
 
 // Keyset pagination: "is time se purane 20 do". OFFSET se tez, kyunki lakhon rows skip nahi karni padti.
-export async function listItems({ cursor, q, type, ownerId, loggedIn }) {
+export async function listItems({ cursor, q, type, cat, ownerId, loggedIn }) {
   let qb = supabase.from('items').select(loggedIn ? PUB + ',phone' : PUB).order('created_at', { ascending: false }).limit(PAGE)
   if (cursor) qb = qb.lt('created_at', cursor)
   if (type !== 'all') qb = qb.eq('type', type)
+  if (cat && cat !== 'all') qb = qb.eq('cat', cat)
   if (q) qb = qb.ilike('title', `%${q.replace(/[%,_]/g, ' ')}%`)
   if (ownerId) qb = qb.eq('owner_id', ownerId)
   const { data, error } = await qb
@@ -45,4 +46,10 @@ export async function deleteItem(item) {
   if (!data.length) return false     // RLS ne rok diya (owner nahi hai)
   await supabase.storage.from('photos').remove([...item.photos, ...item.docs])
   return true
+}
+
+export async function getItem(id, full = true) {   // login ke baad ek item ko phone ke saath laane ke liye
+  const { data, error } = await supabase.from('items').select(full ? PUB + ',phone' : PUB).eq('id', id).maybeSingle()
+  if (error) throw error
+  return data
 }

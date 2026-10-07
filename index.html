@@ -4,10 +4,16 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 </head><body><div class="wrap">
 <header><div class="logo">Hostel<span>Swap</span></div><div class="row" id="nav"></div></header>
+<section id="home">
 <div class="hero"><h1>Leaving the hostel?<br><em>Pass it on.</em></h1><p>List your cooler, books or mattress with photos and a bill. Remove it once it is sold.</p></div>
-<div class="bar"><input id="q" placeholder="Search coolers, books, mattresses…" aria-label="Search">
-<select id="f" aria-label="Type"><option value="all">All items</option><option value="free">Free only</option><option value="sell">For sale</option></select></div>
+<div class="bar"><input id="q" placeholder="Search coolers, books, mattresses…" aria-label="Search"></div>
+<div class="chips" id="chips"></div>
 <div id="list" class="grid"></div>
 <button class="btn ghost more" id="more" data-act="more" hidden>Load more</button>
-</div><div id="modal" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div>
+</section>
+<section id="events" hidden><div class="hero"><h1>Events &amp; <em>tournaments</em></h1><p>Hostel tournaments, club events and notices in one place.</p></div><div id="evlist" class="stack"></div></section>
+<section id="notes" hidden><div class="hero"><h1>Share <em>notes</em></h1><p>Upload PDF notes for your juniors. Download what you need.</p></div>
+<div class="bar"><input id="nq" placeholder="Search by title or subject…" aria-label="Search notes"></div><div id="nlist" class="stack"></div></section>
+</div><nav id="tabs"></nav>
+<div id="modal" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div>
 <div id="toast" role="status"></div><script type="module" src="/src/main.js"></script></body></html>

@@ -1,46 +1,78 @@
 import './style.css'
 import { supabase } from './supabase.js'
 import * as ui from './ui.js'
-import { listItems, createItem, deleteItem, PAGE } from './items.js'
+import { listItems, createItem, deleteItem, getItem, PAGE } from './items.js'
 import { signIn, signUp, verifyCode, forgot, setPassword, logout } from './auth.js'
+import * as x from './extras.js'
 
 const $ = s => document.querySelector(s)
 // STATE: poore app ka data ek jagah. Badlo, phir load()/paint() chalao.
-const S = { user: null, items: [], cursor: null, more: false, busy: false, view: 'all', q: '', type: 'all', openId: null, gal: 0, mode: 'login', vtype: 'signup', mail: '' }
+const S = { user: null, items: [], cursor: null, more: false, busy: false, view: 'all', q: '', type: 'all', openId: null, gal: 0, mode: 'login', vtype: 'signup', mail: '', pending: null, extra: null, revealed: new Set(), tab: 'home', cat: 'all', events: [], notes: [], nq: '', admin: false }
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2400) }
 const show = html => { $('#sheet').innerHTML = html; $('#modal').classList.add('open') }
-const hide = () => { $('#modal').classList.remove('open'); S.openId = null }
-const open = () => S.items.find(i => i.id === S.openId)
-function paint() { $('#nav').innerHTML = ui.nav(S); $('#list').innerHTML = S.busy && !S.items.length ? ui.skeleton() : ui.cards(S.items); $('#more').hidden = !S.more }
+const hide = () => { $('#modal').classList.remove('open'); S.openId = null; history.replaceState(null, '', location.pathname) }
+const open = () => S.items.find(i => i.id === S.openId) || S.extra
+function paint() { $('#nav').innerHTML = ui.nav(S); $('#chips').innerHTML = ui.chips(S); $('#tabs').innerHTML = ui.tabs(S); $('#list').innerHTML = S.busy && !S.items.length ? ui.skeleton() : ui.cards(S.items); $('#more').hidden = !S.more }
 
 async function load(reset) {
   if (S.busy) return; S.busy = true
   if (reset) { S.items = []; S.cursor = null; paint() }
   try {
-    const rows = await listItems({ cursor: S.cursor, q: S.q, type: S.type, ownerId: S.view === 'mine' ? S.user?.id : null, loggedIn: !!S.user })
+    const rows = await listItems({ cursor: S.cursor, q: S.q, type: S.type, cat: S.cat, ownerId: S.view === 'mine' ? S.user?.id : null, loggedIn: !!S.user })
     S.items.push(...rows); S.more = rows.length === PAGE; S.cursor = rows.at(-1)?.created_at ?? S.cursor
   } catch (e) { toast('Could not load items. Please try again.') }
-  S.busy = false; paint()
+  S.busy = false; paint(); resume()
 }
 
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms) } }   // har key par nahi, ruk kar search
 $('#q').addEventListener('input', debounce(e => { S.q = e.target.value.trim(); load(true) }, 300))
-$('#f').addEventListener('change', e => { S.type = e.target.value; load(true) })
-document.addEventListener('keydown', e => { if (e.key === 'Escape') hide() })
+$('#nq').addEventListener('input', debounce(e => { S.nq = e.target.value.trim(); loadNotes() }, 300))
+document.addEventListener('change', e => { if (e.target.id === 'a_ph') $('#prev').innerHTML = [...e.target.files].slice(0, 4).map(f => `<img src="${URL.createObjectURL(f)}" alt="">`).join('') })
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { S.pending = null; hide() } })
 
 // EVENT DELEGATION: ek listener, data-act se kaam decide hota hai
 document.addEventListener('click', async e => {
-  if (e.target.id === 'modal') return hide()
+  if (e.target.id === 'modal') { S.pending = null; return hide() }
   const b = e.target.closest('[data-act]'); if (!b) return
   const a = b.dataset.act, v = id => $('#' + id).value.trim()
   if (a === 'more') load(false)
-  else if (a === 'close') hide()
+  else if (a === 'close') { S.pending = null; hide() }
   else if (a === 'login') { S.mode = 'login'; show(ui.loginForm(S)) }
-  else if (a === 'add') S.user ? show(ui.form()) : (S.mode = 'login', show(ui.loginForm(S)))
-  else if (a === 'logout') { await logout(); toast('Logged out') }
-  else if (a === 'mine') { S.view = S.view === 'mine' ? 'all' : 'mine'; load(true) }
-  else if (a === 'open') { S.openId = b.dataset.id; S.gal = 0; show(ui.detail(open(), S, 0)) }
+  else if (a === 'add') add()
+  else if (a === 'logout') { await logout(); S.revealed.clear(); hide(); toast('Logged out') }
+  else if (a === 'mine') { S.view = S.view === 'mine' ? 'all' : 'mine'; S.tab = 'home'; hide(); showTab(); load(true) }
+  else if (a === 'open') { S.openId = b.dataset.id; S.gal = 0; show(ui.detail(open(), S, 0)); history.replaceState(null, '', '#item=' + S.openId) }
+  else if (a === 'tab') { S.tab = b.dataset.t; showTab() }
+  else if (a === 'me') S.user ? show(ui.me(S)) : (S.mode = 'login', show(ui.loginForm(S)))
+  else if (a === 'cat') { S.cat = S.cat === b.dataset.v ? 'all' : b.dataset.v; load(true) }
+  else if (a === 'type') { S.type = b.dataset.v; load(true) }
+  else if (a === 'createev') {
+    if (v('e_t').length < 3 || !v('e_d') || !v('e_v')) return toast('Fill title, date and venue'); b.disabled = true
+    try { await x.addEvent({ title: v('e_t'), kind: v('e_k'), starts_at: new Date(v('e_d')).toISOString(), venue: v('e_v'), description: v('e_x') }); hide(); toast('Event posted'); loadEvents() }
+    catch (err) { toast('Could not post the event'); b.disabled = false }
+  } else if (a === 'createnote') {
+    const f = $('#n_f').files[0]
+    if (v('n_t').length < 3 || v('n_s').length < 2 || v('n_n').length < 2) return toast('Fill title, subject and your name')
+    if (!f || f.type !== 'application/pdf') return toast('Choose a PDF file')
+    if (f.size > 5 * 1048576) return toast('PDF must be under 5 MB')
+    b.disabled = true; b.textContent = 'Uploading…'
+    try { await x.addNote(S.user.id, { title: v('n_t'), subject: v('n_s'), sem: +v('n_m'), by_name: v('n_n') }, f); hide(); toast('Notes shared'); loadNotes() }
+    catch (err) { toast('Upload failed. Try again.'); b.disabled = false; b.textContent = 'Share notes' }
+  } else if (a === 'delev' || a === 'delnote') {
+    if (!confirm('Delete this permanently?')) return
+    try { const ok = a === 'delev' ? await x.delEvent(b.dataset.id) : await x.delNote(S.notes.find(n => n.id === b.dataset.id)); toast(ok ? 'Removed' : 'Not allowed'); a === 'delev' ? loadEvents() : loadNotes() }
+    catch (err) { toast('Could not remove it') }
+  }
+  else if (a === 'interested') {
+    const id = b.dataset.id
+    if (!S.user) { S.pending = id; S.mode = 'login'; show(ui.loginForm(S)); return }   // login ke baad resume() isi item par wapas lata hai
+    b.disabled = true
+    try {
+      const it = open(); if (!it.phone) Object.assign(it, await getItem(id))
+      S.revealed.add(id); show(ui.detail(it, S, S.gal)); burst()
+    } catch (err) { toast('Could not load contact. Try again.'); b.disabled = false }
+  }
   else if (a === 'gal') { S.gal = +b.dataset.k; show(ui.detail(open(), S, S.gal)) }
   else if (a === 'mode') { S.mail = $('#em')?.value.trim() || S.mail; S.mode = b.dataset.m; show(ui.loginForm(S)) }
   else if (['signin', 'signup', 'forgot'].includes(a)) {
@@ -75,16 +107,57 @@ document.addEventListener('click', async e => {
     b.disabled = true; b.textContent = 'Uploading…'
     try {
       await createItem(S.user.id, { title: v('a_t'), cat: v('a_c'), type: ty, price: ty === 'free' ? 0 : +v('a_p'), orig: +v('a_o') || 0, cond: v('a_d') || 'Good', seller_name: v('a_n'), phone: v('a_m') }, ph, dc)
-      hide(); toast('Your listing is live'); load(true)
+      show(ui.success(v('a_t'))); load(true)
     } catch (err) { toast(/Limit/.test(err.message) ? 'Limit reached: 10 listings per user' : 'Something went wrong. Try again.'); b.disabled = false; b.textContent = 'Publish listing' }
   }
 })
 
 // Login/logout hote hi apne aap list refresh (phone dikhna/chhupna). Pehli baar bhi yahi chalta hai.
-supabase.auth.onAuthStateChange((_ev, session) => { S.user = session?.user ?? null; if (!S.user) S.view = 'all'; load(true) })
+supabase.auth.onAuthStateChange((_ev, session) => {
+  S.user = session?.user ?? null; if (!S.user) S.view = 'all'; load(true).then(openHash)
+  setTimeout(async () => { S.admin = await x.isAdmin(S.user?.id); paint(); if (S.tab === 'events') loadEvents() }, 0)   // callback ke andar await nahi, isliye setTimeout
+})
 
 // Live checklist: har key press par rules green/grey hote hain
 document.addEventListener('input', e => {
   if (e.target.id !== 'pw' || !$('#rules')) return
   ui.RULES.forEach(([k, , test]) => $(`#rules [data-r="${k}"]`).classList.toggle('ok', test(e.target.value)))
 })
+
+// Login ke baad: jis item par "Interested" dabaya tha, wahi dobara kholo aur contact reveal karo
+async function resume() {
+  if (!S.pending || !S.user) return
+  const id = S.pending; S.pending = null
+  try { S.extra = S.items.find(i => i.id === id) || await getItem(id) } catch (e) { return }
+  if (!S.extra) return
+  S.openId = id; S.gal = 0; S.revealed.add(id); show(ui.detail(open(), S, 0)); burst(); toast('You are in! Contact the seller below.')
+}
+// Confetti: emojis upar udte hain, 1 second mein hat jate hain
+function burst() {
+  const r = $('#sheet').getBoundingClientRect()
+  for (let k = 0; k < 14; k++) {
+    const p = document.createElement('span'); p.className = 'pf'; p.textContent = ['🎉', '✨', '👋', '💛'][k % 4]
+    p.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + 100}px;--dx:${(Math.random() - .5) * 320}px;--dy:${-60 - Math.random() * 180}px`
+    document.body.appendChild(p); setTimeout(() => p.remove(), 1000)
+  }
+}
+
+// "+" button tab ke hisaab se alag form kholta hai
+function add() {
+  if (!S.user) { S.mode = 'login'; return show(ui.loginForm(S)) }
+  if (S.tab === 'events') return S.admin ? show(x.eventForm()) : toast('Only admins and club heads can post events')
+  show(S.tab === 'notes' ? x.noteForm() : ui.form())
+}
+function showTab() {
+  ['home', 'events', 'notes'].forEach(t => { $('#' + t).hidden = t !== S.tab })
+  paint(); scrollTo(0, 0)
+  if (S.tab === 'events') loadEvents(); if (S.tab === 'notes') loadNotes()
+}
+async function loadEvents() { try { S.events = await x.listEvents() } catch (e) { toast('Could not load events') } $('#evlist').innerHTML = x.eventCards(S.events, S) }
+async function loadNotes() { try { S.notes = await x.listNotes(S.nq) } catch (e) { toast('Could not load notes') } $('#nlist').innerHTML = x.noteCards(S.notes, S) }
+// Shared link (#item=...) se aaye to wahi item khol do
+async function openHash() {
+  const id = new URLSearchParams(location.hash.slice(1)).get('item'); if (!id || S.openId) return
+  try { S.extra = S.items.find(i => i.id === id) || await getItem(id, !!S.user) } catch (e) { return }
+  if (S.extra) { S.openId = id; S.gal = 0; show(ui.detail(open(), S, 0)) }
+}

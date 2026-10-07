@@ -3,15 +3,12 @@ export const EMOJI = { Cooler: '❄️', Books: '📚', Bedding: '🛏️', Kitc
 export const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const pt = i => i.type === 'free' ? 'Free' : '₹' + i.price
 
-export const nav = S => S.user
-  ? `<button class="btn ${S.view === 'mine' ? 'acc' : 'ghost'} sm" data-act="mine">${S.view === 'mine' ? 'All items' : 'My listings'}</button>
-     <button class="btn acc" data-act="add">+ List an item</button><button class="btn ghost sm" data-act="logout" title="${esc(S.user.email)}">Logout</button>`
-  : `<button class="btn acc" data-act="login">Login</button>`
+export const nav = S => S.user ? '' : `<button class="btn acc sm" data-act="login">Login</button>`
 
 export const cards = items => items.map(i => `<button class="card" data-act="open" data-id="${i.id}">
   <div class="pic">${i.type === 'free' ? '<span class="badge">FREE</span>' : ''}${i.photos[0] ? `<img src="${esc(imgUrl(i.photos[0]))}" alt="${esc(i.title)}" loading="lazy" decoding="async">` : EMOJI[i.cat]}</div>
-  <div class="cb"><h3>${esc(i.title)}</h3><div class="meta">${esc(i.cat)} · ${esc(i.cond || '')}</div>
-  <div class="price ${i.type === 'free' ? 'free' : ''}">${pt(i)}${i.type === 'sell' && i.orig ? `<s>₹${i.orig}</s>` : ''}</div></div></button>`).join('')
+  <div class="cb"><h3>${esc(i.title)}</h3><div class="meta">${esc(i.cat)} · ${ago(i.created_at)}${i.docs.length ? ' · 🧾 bill' : ''}</div>
+  <div class="price ${i.type === 'free' ? 'free' : ''}">${pt(i)}${i.type === 'sell' && i.orig ? `<s>₹${i.orig}</s>` : ''}${off(i)}</div></div></button>`).join('')
   || '<div class="empty" style="grid-column:1/-1">Nothing here yet.</div>'
 
 export function detail(i, S, gal) {
@@ -21,10 +18,13 @@ export function detail(i, S, gal) {
   <div class="meta">${esc(i.cat)} · ${esc(i.cond || '')}</div>
   ${cur ? `<img class="main-img" src="${esc(imgUrl(cur))}" alt="Item ki photo"><div class="thumbs">${all.map((u, k) => `<img src="${esc(imgUrl(u))}" class="${k === gal ? 'on' : ''}" data-act="gal" data-k="${k}" loading="lazy" alt="${k >= i.photos.length ? 'Bill' : 'Photo'} ${k + 1}">`).join('')}</div>` : ''}
   ${i.docs.length ? `<div class="meta">The last ${i.docs.length} image(s) are the bill / proof.</div>` : ''}
-  <div class="box"><b>${esc(i.seller_name)}</b>
-  ${i.phone ? `<div class="meta">${esc(i.phone)}</div><div class="row" style="margin-top:8px"><a class="btn acc" href="tel:+91${esc(i.phone)}">📞 Call</a>
-   <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/91${esc(i.phone)}?text=${encodeURIComponent('Hi, I saw ' + i.title + ' on HostelSwap. Is it still available?')}">WhatsApp</a></div>`
-   : `<div class="meta">Log in to see the phone number.</div><button class="btn acc sm" data-act="login" style="margin-top:8px">Login</button>`}</div>
+  <div style="margin-top:10px"><a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(i.title + ' - ' + pt(i) + ' on HostelSwap: ' + location.origin + '/#item=' + i.id)}">Share on WhatsApp</a></div>
+  ${mine ? '' : S.revealed.has(i.id) && i.phone
+    ? `<div class="box reveal"><b>${esc(i.seller_name)}</b><div class="meta">${esc(i.phone)}</div>
+       <div class="row" style="margin-top:8px"><a class="btn acc" href="tel:+91${esc(i.phone)}">📞 Call</a>
+       <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/91${esc(i.phone)}?text=${encodeURIComponent('Hi, I saw ' + i.title + ' on HostelSwap. Is it still available?')}">WhatsApp</a></div></div>`
+    : `<button class="btn acc interest" data-act="interested" data-id="${i.id}" style="width:100%;margin-top:14px">👋 I'm interested</button>
+       <p class="meta" style="text-align:center">Listed by <b>${esc(i.seller_name)}</b>. ${S.user ? 'Tap to get their contact.' : 'You will log in first, then come right back here.'}</p>`}
   ${mine ? `<div class="box"><b>This is your listing</b><div class="meta">Remove it once it is sold.</div><button class="btn bad" data-act="del" style="margin-top:6px">Mark sold / Remove</button></div>` : ''}`
 }
 
@@ -35,7 +35,7 @@ export const form = () => `<div class="row" style="justify-content:space-between
   <div class="row"><label style="flex:1">Price (₹)<input class="f" id="a_p" type="number" min="0" max="100000" value="500"></label>
   <label style="flex:1">Original price (₹)<input class="f" id="a_o" type="number" min="0" value="1500"></label></div>
   <label>Condition<input class="f" id="a_d" maxlength="60" placeholder="e.g. 1 year old, works fine"></label>
-  <label>Item photos (1 to 4)<input class="f" id="a_ph" type="file" accept="image/*" multiple></label>
+  <label>Item photos (1 to 4)<input class="f" id="a_ph" type="file" accept="image/*" multiple></label><div class="prev" id="prev"></div>
   <label>Bill / proof (max 2, optional)<input class="f" id="a_dc" type="file" accept="image/*" multiple></label>
   <div class="row"><label style="flex:2">Your name (+ block)<input class="f" id="a_n" maxlength="40"></label>
   <label style="flex:1">Mobile (10 digits)<input class="f" id="a_m" inputmode="numeric" maxlength="10"></label></div>
@@ -54,7 +54,7 @@ export const loginForm = S => {
     forgot: `<p class="meta">Enter your email and we will send you a code.</p>${em}${full('forgot', 'Send code')}<div style="margin-top:8px">${link('login', 'Back to log in')}</div>`,
     reset: `${pw('new-password')}${rulesHtml()}${full('setpw', 'Save password')}`
   }[S.mode]
-  return `<div class="row" style="justify-content:space-between"><h2>${title}</h2><button class="btn ghost sm" data-act="close">✕</button></div>${body}`
+  return `<div class="row" style="justify-content:space-between"><h2>${title}</h2><button class="btn ghost sm" data-act="close">✕</button></div>${S.pending && ['login', 'signup'].includes(S.mode) ? '<p class="meta">Log in to contact the seller. You will come right back to this item.</p>' : ''}${body}`
 }
 
 export const skeleton = () => '<div class="card sk"></div>'.repeat(8)
@@ -69,3 +69,16 @@ export const RULES = [
 export const checkRules = p => RULES.every(([, , test]) => test(p))
 export const rulesHtml = () => `<p class="meta" style="margin:2px 0 6px">Your password must have:</p>
   <ul class="rules" id="rules">${RULES.map(([k, t]) => `<li data-r="${k}">${t}</li>`).join('')}</ul>`
+
+export const ago = d => { const m = (Date.now() - new Date(d)) / 6e4; return m < 60 ? Math.max(1, m | 0) + 'm ago' : m < 1440 ? (m / 60 | 0) + 'h ago' : (m / 1440 | 0) + 'd ago' }
+const off = i => i.type === 'sell' && i.orig > i.price ? `<span class="off">-${Math.round(100 - i.price * 100 / i.orig)}%</span>` : ''
+// Filter chips: ek tap mein type aur category (dobara tap = filter hatao)
+export const chips = S => [['all', 'Everything'], ['free', '🎁 Free'], ['sell', '💰 For sale']].map(([v, t]) => `<button class="${S.type === v ? 'on' : ''}" data-act="type" data-v="${v}">${t}</button>`).join('')
+  + '<span class="sep"></span>' + Object.entries(EMOJI).map(([c, e]) => `<button class="${S.cat === c ? 'on' : ''}" data-act="cat" data-v="${c}">${e} ${c}</button>`).join('')
+// Bottom bar: phone par angoothe ke paas
+export const tabs = S => [['home', '🏠', 'Home'], ['events', '🏆', 'Events']].map(([t, ic, l]) => `<button class="${S.tab === t ? 'on' : ''}" data-act="tab" data-t="${t}"><i>${ic}</i>${l}</button>`).join('')
+  + `<button class="plus" data-act="add" aria-label="Add">＋</button><button class="${S.tab === 'notes' ? 'on' : ''}" data-act="tab" data-t="notes"><i>📚</i>Notes</button><button data-act="me"><i>👤</i>${S.user ? 'Me' : 'Login'}</button>`
+export const me = S => `<div class="row" style="justify-content:space-between"><h2>Your account</h2><button class="btn ghost sm" data-act="close">✕</button></div>
+  <p class="meta">${esc(S.user.email)}${S.admin ? ' · admin' : ''}</p><div class="row"><button class="btn acc" data-act="mine">${S.view === 'mine' ? 'Show all items' : 'My listings'}</button><button class="btn ghost" data-act="logout">Log out</button></div>`
+export const success = t => `<h2>🎉 Your listing is live</h2><p class="meta">Share it in your hostel group so it sells faster.</p><div class="row" style="margin-top:12px">
+  <a class="btn acc" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('I just listed ' + t + ' on HostelSwap: ' + location.origin)}">Share on WhatsApp</a><button class="btn ghost" data-act="close">Done</button></div>`
