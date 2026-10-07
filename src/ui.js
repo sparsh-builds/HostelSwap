@@ -44,17 +44,28 @@ export const form = () => `<div class="row" style="justify-content:space-between
 export const loginForm = S => {
   const title = { login: 'Login', signup: 'Create account', verify: 'Enter code', forgot: 'Reset password', reset: 'New password' }[S.mode]
   const em = `<input class="f" id="em" type="email" placeholder="tum@college.edu" autocomplete="email" value="${esc(S.mail)}">`
-  const pw = a => `<input class="f" id="pw" type="password" placeholder="Password (min. 8 characters)" autocomplete="${a}" minlength="8">`
+  const pw = a => `<input class="f" id="pw" type="password" placeholder="Password" autocomplete="${a}" minlength="8">`
   const full = (act, txt) => `<button class="btn acc" data-act="${act}" style="width:100%">${txt}</button>`
   const link = (m, txt) => `<button class="btn ghost sm" data-act="mode" data-m="${m}">${txt}</button>`
   const body = {
     login: `${em}${pw('current-password')}${full('signin', 'Login')}<div class="row" style="margin-top:10px;justify-content:space-between">${link('signup', 'Create account')}${link('forgot', 'Forgot password?')}</div>`,
-    signup: `${em}${pw('new-password')}<p class="meta">We will email you a one-time code. After that, just log in with your password.</p>${full('signup', 'Create account')}<div style="margin-top:8px">${link('login', 'Already have an account? Log in')}</div>`,
+    signup: `${em}${pw('new-password')}${rulesHtml()}<p class="meta">We will email you a one-time code. After that, just log in with your password.</p>${full('signup', 'Create account')}<div style="margin-top:8px">${link('login', 'Already have an account? Log in')}</div>`,
     verify: `<p class="meta">We sent a code to ${esc(S.mail)}.</p><input class="f" id="cd" inputmode="numeric" maxlength="8" placeholder="Code" autocomplete="one-time-code">${full('verify', 'Confirm')}`,
     forgot: `<p class="meta">Enter your email and we will send you a code.</p>${em}${full('forgot', 'Send code')}<div style="margin-top:8px">${link('login', 'Back to log in')}</div>`,
-    reset: `${pw('new-password')}${full('setpw', 'Save password')}`
+    reset: `${pw('new-password')}${rulesHtml()}${full('setpw', 'Save password')}`
   }[S.mode]
   return `<div class="row" style="justify-content:space-between"><h2>${title}</h2><button class="btn ghost sm" data-act="close">✕</button></div>${body}`
 }
 
 export const skeleton = () => '<div class="card sk"></div>'.repeat(8)
+
+// Password rules: Supabase ke rule se match karte hain. Ek hi jagah define, UI aur validation dono use karte hain.
+export const RULES = [
+  ['len', 'At least 8 characters', p => p.length >= 8],
+  ['up', 'One uppercase letter (A-Z)', p => /[A-Z]/.test(p)],
+  ['low', 'One lowercase letter (a-z)', p => /[a-z]/.test(p)],
+  ['num', 'One number (0-9)', p => /[0-9]/.test(p)]
+]
+export const checkRules = p => RULES.every(([, , test]) => test(p))
+export const rulesHtml = () => `<p class="meta" style="margin:2px 0 6px">Your password must have:</p>
+  <ul class="rules" id="rules">${RULES.map(([k, t]) => `<li data-r="${k}">${t}</li>`).join('')}</ul>`

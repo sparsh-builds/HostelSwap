@@ -46,12 +46,13 @@ document.addEventListener('click', async e => {
   else if (['signin', 'signup', 'forgot'].includes(a)) {
     S.mail = v('em'); const pw = $('#pw')?.value || ''
     if (!/^\S+@\S+\.\S+$/.test(S.mail)) return toast('Enter a valid email')
-    if (a !== 'forgot' && pw.length < 8) return toast('Password must be at least 8 characters')
+    if (a === 'signin' && !pw) return toast('Enter your password')
+    if (a === 'signup' && !ui.checkRules(pw)) return toast('Please meet all the password rules')
     b.disabled = true
     try {
       if (a === 'signin') { await signIn(S.mail, pw); hide(); toast('Logged in') }
       else { a === 'signup' ? await signUp(S.mail, pw) : await forgot(S.mail); S.vtype = a === 'signup' ? 'signup' : 'recovery'; S.mode = 'verify'; show(ui.loginForm(S)) }
-    } catch (err) { toast(a === 'signin' ? 'Wrong email or password' : 'Something went wrong. Try again in a moment.'); b.disabled = false }
+    } catch (err) { toast(err.code === 'weak_password' ? 'Password does not meet the rules' : a === 'signin' ? 'Wrong email or password' : 'Something went wrong. Try again in a moment.'); b.disabled = false }
   } else if (a === 'verify') {
     b.disabled = true
     try {
@@ -59,7 +60,7 @@ document.addEventListener('click', async e => {
       if (S.vtype === 'recovery') { S.mode = 'reset'; show(ui.loginForm(S)) } else { hide(); toast('Account created. You are logged in.') }
     } catch (err) { toast('Wrong or expired code'); b.disabled = false }
   } else if (a === 'setpw') {
-    const pw = $('#pw').value; if (pw.length < 8) return toast('Password must be at least 8 characters'); b.disabled = true
+    const pw = $('#pw').value; if (!ui.checkRules(pw)) return toast('Please meet all the password rules'); b.disabled = true
     try { await setPassword(pw); hide(); toast('Password updated') } catch (err) { toast('Could not change password. Try again.'); b.disabled = false }
   } else if (a === 'del') {
     if (!confirm('Delete this listing permanently?')) return; b.disabled = true
@@ -81,3 +82,9 @@ document.addEventListener('click', async e => {
 
 // Login/logout hote hi apne aap list refresh (phone dikhna/chhupna). Pehli baar bhi yahi chalta hai.
 supabase.auth.onAuthStateChange((_ev, session) => { S.user = session?.user ?? null; if (!S.user) S.view = 'all'; load(true) })
+
+// Live checklist: har key press par rules green/grey hote hain
+document.addEventListener('input', e => {
+  if (e.target.id !== 'pw' || !$('#rules')) return
+  ui.RULES.forEach(([k, , test]) => $(`#rules [data-r="${k}"]`).classList.toggle('ok', test(e.target.value)))
+})
