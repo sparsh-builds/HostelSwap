@@ -1,8 +1,8 @@
-// Bottom bar ke sections ki list. Naya section = yahan ek line + index.html mein <section id="..."> + main.js mein loader.
-// Bar apne aap beech mein "+" button ke saath do hisson mein baant leta hai.
+// Bottom bar ke sections ki list (single source of truth). Naya section ka poora tarika: ADD_A_SECTION.md
+// faces = hero ke 3D cube ke emoji (6 se kam diye to repeat ho jaate hain). Phone par bar mein 4 sections aaram se aate hain.
 export const SECTIONS = [
-  { id: 'home', icon: '🏠', label: 'Home' },
-  { id: 'events', icon: '🏆', label: 'Events' },
-  { id: 'notes', icon: '📚', label: 'Notes' },
+  { id: 'home', icon: '🏠', label: 'Home', faces: ['🛏️', '❄️', '📚', '🧮', '👔', '🎒'] },
+  { id: 'events', icon: '🏆', label: 'Events', faces: ['🏆', '🏏', '🎭', '🎉', '📢', '⚽'] },
+  { id: 'notes', icon: '📚', label: 'Notes', faces: ['📄', '✏️', '📚', '🧠', '📝', '🎓'] },
   { id: 'me', icon: '👤', label: 'Me' }
 ]

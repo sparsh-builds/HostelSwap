@@ -1,12 +1,20 @@
 import { supabase } from './supabase.js'
 export const PAGE = 20
-// Phone column anon ke liye band hai (SQL mein revoke), isliye logout user columns ki list deta hai.
+// The phone column is locked for everyone (migration 006). It is only released one at a time by reveal_contact().
 export const PUB = 'id,created_at,owner_id,title,cat,type,price,orig,cond,seller_name,photos,docs,available_until'
+// Numbers already revealed in this session. Re-attached after every reload so the contact box stays visible.
+export const phones = new Map()
+export const withPhones = rows => { rows.forEach(r => { const p = phones.get(r.id); if (p) r.phone = p }); return rows }
+export async function revealContact(kind, id) {
+  const { data, error } = await supabase.rpc('reveal_contact', { p_kind: kind, p_id: id })
+  if (error) throw error
+  phones.set(id, data); return data
+}
 export const imgUrl = p => supabase.storage.from('photos').getPublicUrl(p).data.publicUrl
 
 // Keyset pagination: "is time se purane 20 do". OFFSET se tez, kyunki lakhon rows skip nahi karni padti.
-export async function listItems({ cursor, q, type, cat, ownerId, loggedIn }) {
-  let qb = supabase.from('items').select(loggedIn ? PUB + ',phone' : PUB).order('created_at', { ascending: false }).limit(PAGE)
+export async function listItems({ cursor, q, type, cat, ownerId }) {
+  let qb = supabase.from('items').select(PUB).order('created_at', { ascending: false }).limit(PAGE)
   if (cursor) qb = qb.lt('created_at', cursor)
   if (type !== 'all') qb = qb.eq('type', type)
   if (cat && cat !== 'all') qb = qb.eq('cat', cat)
@@ -15,7 +23,7 @@ export async function listItems({ cursor, q, type, cat, ownerId, loggedIn }) {
   else qb = qb.or(`available_until.is.null,available_until.gte.${new Date().toLocaleDateString('en-CA')}`)   // seller ki date nikal gayi to browse se hat jata hai (owner ko My ads mein dikhta hai)
   const { data, error } = await qb
   if (error) throw error
-  return data
+  return withPhones(data)
 }
 
 export function compress(file, max = 900) {   // 900px, jpeg 70%: ~100KB. Bandwidth aur storage dono bachta hai
@@ -49,8 +57,8 @@ export async function deleteItem(item) {
   return true
 }
 
-export async function getItem(id, full = true) {   // login ke baad ek item ko phone ke saath laane ke liye
-  const { data, error } = await supabase.from('items').select(full ? PUB + ',phone' : PUB).eq('id', id).maybeSingle()
+export async function getItem(id) {   // one item by id (deep links, resume after login)
+  const { data, error } = await supabase.from('items').select(PUB).eq('id', id).maybeSingle()
   if (error) throw error
-  return data
+  return data && withPhones([data])[0]
 }

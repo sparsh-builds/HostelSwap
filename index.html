@@ -5,7 +5,7 @@
 </head><body><div class="wrap">
 <header><div class="logo">Hostel<span>Swap</span></div><div class="row" id="nav"></div></header>
 <section id="home">
-<div class="hero"><div class="scene" aria-hidden="true"><div class="cube"><span>🛏</span><span>️</span><span>📚</span><span>❄</span><span>️</span><span>🧮</span><span>👔</span><span>🎒</span></div></div><h1>Leaving the hostel?<br><em>Pass it on.</em></h1><p>List your cooler, books or mattress with photos and a bill. Remove it once it is sold.</p></div>
+<div class="hero"><div class="scene" data-for="home" aria-hidden="true"></div><h1 id="heroT">Leaving the hostel?<br><em>Pass it on.</em></h1><p id="heroP">List your cooler, books or mattress with photos and a bill. Remove it once it is sold.</p></div>
 <div class="chips" id="mode"></div>
 <div id="shop">
 <div class="bar"><input id="q" placeholder="Search coolers, books, mattresses…" aria-label="Search"></div>
@@ -13,10 +13,10 @@
 <div id="list" class="grid"></div>
 <button class="btn ghost more" id="more" data-act="more" hidden>Load more</button>
 </div>
-<div id="wanted" hidden><p class="meta" style="margin:0 0 12px">Need a blazer for an interview or a calculator for a week? Post it. Someone nearby may have it.</p><div id="wlist" class="stack"></div></div>
+<div id="wanted" hidden><p class="meta" style="margin:0 0 12px">Tap ＋ below to post what you need.</p><div id="wlist" class="stack"></div></div>
 </section>
-<section id="events" hidden><div class="hero"><div class="scene" aria-hidden="true"><div class="cube"><span>🏆</span><span>🏏</span><span>🎭</span><span>🎉</span><span>📢</span><span>⚽</span></div></div><h1>Events &amp; <em>tournaments</em></h1><p>Hostel tournaments, club events and notices in one place.</p></div><div id="evlist" class="stack"></div></section>
-<section id="notes" hidden><div class="hero"><div class="scene" aria-hidden="true"><div class="cube"><span>📄</span><span>✏</span><span>️</span><span>📚</span><span>🧠</span><span>📝</span><span>🎓</span></div></div><h1>Share <em>notes</em></h1><p>Upload PDF notes for your juniors. Download what you need.</p></div>
+<section id="events" hidden><div class="hero"><div class="scene" data-for="events" aria-hidden="true"></div><h1>Events &amp; <em>tournaments</em></h1><p>Hostel tournaments, club events and notices in one place.</p></div><div id="evlist" class="stack"></div></section>
+<section id="notes" hidden><div class="hero"><div class="scene" data-for="notes" aria-hidden="true"></div><h1>Share <em>notes</em></h1><p>Upload PDF notes for your juniors. Download what you need.</p></div>
 <div class="bar"><input id="nq" placeholder="Search by title or subject…" aria-label="Search notes"></div><div id="nlist" class="stack"></div></section>
 <section id="me" hidden><div id="medash"></div></section>
 </div><nav id="tabs"></nav>

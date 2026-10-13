@@ -124,13 +124,12 @@ textarea.f{font:inherit;color:inherit;resize:vertical}
 
 /* ===== 3D ===== */
 .hero{position:relative}.hero h1{padding-right:100px}
-.scene{--s:46px;position:absolute;right:6px;top:4px;width:calc(var(--s)*2);height:calc(var(--s)*2);perspective:700px;pointer-events:none}
-.cube{position:relative;width:100%;height:100%;transform-style:preserve-3d;animation:spin 16s linear infinite}
+.scene{--s:46px;position:absolute;right:6px;top:4px;width:calc(var(--s)*2);height:calc(var(--s)*2);perspective:700px;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}.scene:active{cursor:grabbing}
+.cube{position:relative;width:100%;height:100%;transform-style:preserve-3d;transform:rotateX(-22deg) rotateY(30deg)}
 .cube span{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--s)*.85);background:color-mix(in srgb,var(--card) 80%,transparent);border:1px solid var(--line);border-radius:20px;box-shadow:inset 0 0 24px rgba(255,180,0,.3)}
 .cube span:nth-child(1){transform:translateZ(var(--s))}.cube span:nth-child(2){transform:rotateY(90deg) translateZ(var(--s))}
 .cube span:nth-child(3){transform:rotateY(180deg) translateZ(var(--s))}.cube span:nth-child(4){transform:rotateY(-90deg) translateZ(var(--s))}
 .cube span:nth-child(5){transform:rotateX(90deg) translateZ(var(--s))}.cube span:nth-child(6){transform:rotateX(-90deg) translateZ(var(--s))}
-@keyframes spin{from{transform:rotateX(-22deg) rotateY(0)}to{transform:rotateX(-22deg) rotateY(360deg)}}
 @media(max-width:560px){.scene{--s:30px}.hero h1{padding-right:72px}}
 .card,.ev,.note,.ad{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .15s ease-out,box-shadow .2s}
 .card:hover{transform:perspective(900px) translateY(-6px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
@@ -139,3 +138,10 @@ textarea.f{font:inherit;color:inherit;resize:vertical}
 .note:hover .ico{transform:perspective(300px) rotateY(0) scale(1.08)}
 .date{transform:perspective(300px) rotateX(10deg);box-shadow:0 6px 0 rgba(0,0,0,.14)}
 .grid>:nth-child(1),.stack>:nth-child(1){animation-delay:0.00s}.grid>:nth-child(2),.stack>:nth-child(2){animation-delay:0.05s}.grid>:nth-child(3),.stack>:nth-child(3){animation-delay:0.10s}.grid>:nth-child(4),.stack>:nth-child(4){animation-delay:0.15s}.grid>:nth-child(5),.stack>:nth-child(5){animation-delay:0.20s}.grid>:nth-child(6),.stack>:nth-child(6){animation-delay:0.25s}.grid>:nth-child(7),.stack>:nth-child(7){animation-delay:0.30s}.grid>:nth-child(8),.stack>:nth-child(8){animation-delay:0.35s}
+
+/* Tab badalne par section 3D flip ke saath aata hai */
+section.enter{animation:flip .55s cubic-bezier(.2,.8,.2,1) both;transform-origin:50% 0}
+@keyframes flip{from{opacity:0;transform:perspective(1100px) rotateX(-10deg) translateY(22px)}}
+
+.hero p{padding-right:96px}@media(max-width:560px){.hero p{padding-right:72px}}
+@media(min-width:700px){#tabs{left:50%;right:auto;transform:translateX(-50%);width:560px;border:1px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0}}

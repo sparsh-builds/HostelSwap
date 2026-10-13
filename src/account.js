@@ -28,7 +28,7 @@ const adRows = S => S.myItems.map(i => `<div class="ad"><div class="th">${i.phot
   <div class="adb"><b>${esc(i.title)}</b><div class="meta">${i.type === 'free' ? 'Free' : '₹' + i.price} · ${ago(i.created_at)}</div>
   ${i.type === 'sell' ? `<div class="row" style="margin-top:6px"><input class="f pr" id="pr_${i.id}" type="number" min="0" max="100000" value="${i.price}" aria-label="New price"><button class="btn acc sm" data-act="setprice" data-id="${i.id}">Update price</button></div>` : ''}</div>
   <button class="btn ghost sm" data-act="delad" data-id="${i.id}">Remove</button></div>`).join('') || empty('You have not listed anything yet. Tap ＋ to start.')
-const alertRows = S => S.notifs.map(n => `<button class="notif ${n.read ? '' : 'unread'}" data-act="opennotif" data-id="${n.item_id}"><b>📉 ${esc(n.text)}</b><div class="meta">${ago(n.created_at)}</div></button>`).join('')
+const alertRows = S => S.notifs.map(n => `<button class="notif ${n.read ? '' : 'unread'}" data-act="opennotif" data-id="${n.item_id}"><b>${n.kind === 'price' ? '📉' : '👋'} ${esc(n.text)}</b><div class="meta">${ago(n.created_at)}</div></button>`).join('')
   || empty('No alerts yet. Save an item and we will tell you when its price drops.')
 export const dash = S => {
   if (!S.user) return `<div class="hero"><h1>Your <em>space</em></h1><p>Log in to save items, get price-drop alerts and manage your ads.</p></div><button class="btn acc" data-act="login">Log in or sign up</button>`

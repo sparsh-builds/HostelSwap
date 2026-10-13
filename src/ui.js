@@ -24,7 +24,7 @@ export function detail(i, S, gal) {
   ${mine ? '' : S.revealed.has(i.id) && i.phone
     ? `<div class="box reveal"><b>${esc(i.seller_name)}</b><div class="meta">${esc(i.phone)}</div>
        <div class="row" style="margin-top:8px"><a class="btn acc" href="tel:+91${esc(i.phone)}">📞 Call</a>
-       <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/91${esc(i.phone)}?text=${encodeURIComponent('Hi, I saw ' + i.title + ' on HostelSwap. Is it still available?')}">WhatsApp</a></div></div>`
+       <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/91${esc(i.phone)}?text=${encodeURIComponent('Hi, I saw ' + i.title + ' on HostelSwap. Is it still available?')}">WhatsApp</a></div><div class="meta" style="margin-top:8px">🛡 Meet in a public spot in the hostel and pay only after you see the item.</div></div>`
     : `<button class="btn acc interest" data-act="interested" data-id="${i.id}" style="width:100%;margin-top:14px">👋 I'm interested</button>
        <p class="meta" style="text-align:center">Listed by <b>${esc(i.seller_name)}</b>. ${S.user ? 'Tap to get their contact.' : 'You will log in first, then come right back here.'}</p>`}
   ${mine ? `<div class="box"><b>This is your listing</b><div class="meta">Remove it once it is sold.</div><button class="btn bad" data-act="del" style="margin-top:6px">Mark sold / Remove</button></div>` : ''}`
@@ -51,10 +51,10 @@ export const loginForm = S => {
   const full = (act, txt) => `<button class="btn acc" data-act="${act}" style="width:100%">${txt}</button>`
   const link = (m, txt) => `<button class="btn ghost sm" data-act="mode" data-m="${m}">${txt}</button>`
   const body = {
-    login: `${em}${pw('current-password')}${full('signin', 'Login')}<div class="row" style="margin-top:10px;justify-content:space-between">${link('signup', 'Create account')}${link('forgot', 'Forgot password?')}</div>`,
-    signup: `${em}${pw('new-password')}${rulesHtml()}<p class="meta">We will email you a one-time code. After that, just log in with your password.</p>${full('signup', 'Create account')}<div style="margin-top:8px">${link('login', 'Already have an account? Log in')}</div>`,
+    login: `${em}${pw('current-password')}<div id="cap"></div>${full('signin', 'Login')}<div class="row" style="margin-top:10px;justify-content:space-between">${link('signup', 'Create account')}${link('forgot', 'Forgot password?')}</div>`,
+    signup: `${em}${pw('new-password')}${rulesHtml()}<p class="meta">We will email you a one-time code. After that, just log in with your password.</p><div id="cap"></div>${full('signup', 'Create account')}<div style="margin-top:8px">${link('login', 'Already have an account? Log in')}</div>`,
     verify: `<p class="meta">We sent a code to ${esc(S.mail)}.</p><input class="f" id="cd" inputmode="numeric" maxlength="8" placeholder="Code" autocomplete="one-time-code">${full('verify', 'Confirm')}`,
-    forgot: `<p class="meta">Enter your email and we will send you a code.</p>${em}${full('forgot', 'Send code')}<div style="margin-top:8px">${link('login', 'Back to log in')}</div>`,
+    forgot: `<p class="meta">Enter your email and we will send you a code.</p>${em}<div id="cap"></div>${full('forgot', 'Send code')}<div style="margin-top:8px">${link('login', 'Back to log in')}</div>`,
     reset: `${pw('new-password')}${rulesHtml()}${full('setpw', 'Save password')}`
   }[S.mode]
   return `<div class="row" style="justify-content:space-between"><h2>${title}</h2><button class="btn ghost sm" data-act="close">✕</button></div>${S.pending && ['login', 'signup'].includes(S.mode) ? '<p class="meta">Log in to contact the seller. You will come right back to this item.</p>' : ''}${body}`

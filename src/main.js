@@ -1,14 +1,17 @@
 import './style.css'
 import { supabase } from './supabase.js'
 import * as ui from './ui.js'
-import { listItems, createItem, deleteItem, getItem, PAGE } from './items.js'
+import { listItems, createItem, deleteItem, getItem, revealContact, phones, PAGE } from './items.js'
+import { captchaOn, captchaToken, mountCaptcha, resetCaptcha } from './captcha.js'
 import { signIn, signUp, verifyCode, forgot, setPassword, logout } from './auth.js'
 import * as x from './extras.js'
 import * as acct from './account.js'
 import * as nd from './needs.js'
 import { SECTIONS } from './sections.js'
+import { mountCubes } from './cube.js'
 
 const $ = s => document.querySelector(s)
+const showLogin = () => { show(ui.loginForm(S)); if (['login', 'signup', 'forgot'].includes(S.mode)) mountCaptcha() }
 // STATE: poore app ka data ek jagah. Badlo, phir load()/paint() chalao.
 const S = { user: null, items: [], cursor: null, more: false, busy: false, view: 'all', q: '', type: 'all', openId: null, gal: 0, mode: 'login', vtype: 'signup', mail: '', pending: null, extra: null, revealed: new Set(), tab: 'home', cat: 'all', events: [], notes: [], nq: '', admin: false, saved: new Set(), profile: null, unread: 0, sub: 'ads', board: 'shop', needs: [], myItems: [], savedItems: [], notifs: [] }
 
@@ -16,13 +19,25 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('o
 const show = html => { $('#sheet').innerHTML = html; $('#modal').classList.add('open') }
 const hide = () => { $('#modal').classList.remove('open'); S.openId = null; history.replaceState(null, '', location.pathname) }
 const open = () => S.items.find(i => i.id === S.openId) || S.extra
-function paint() { $('#nav').innerHTML = ui.nav(S); $('#chips').innerHTML = ui.chips(S); $('#mode').innerHTML = nd.modeChips(S); $('#tabs').innerHTML = ui.tabs(S); $('#list').innerHTML = S.busy && !S.items.length ? ui.skeleton() : ui.cards(S.items, S); $('#more').hidden = !S.more }
+function paint() { $('#nav').innerHTML = ui.nav(S); $('#chips').innerHTML = ui.chips(S); $('#mode').innerHTML = nd.modeChips(S); $('#tabs').innerHTML = ui.tabs(S); $('#list').innerHTML = S.busy && !S.items.length ? ui.skeleton() : ui.cards(S.items, S); $('#more').hidden = !S.more
+  const w = S.board === 'wanted'   // hero ka text For sale / Wanted ke saath badalta hai
+  $('#heroT').innerHTML = w ? 'Need something?<br><em>Just ask.</em>' : 'Leaving the hostel?<br><em>Pass it on.</em>'
+  $('#heroP').textContent = w ? 'A calculator for exam day, a blazer for an interview. Post what you need and someone nearby can lend it.' : 'List your cooler, books or mattress with photos and a bill. Remove it once it is sold.' }
+
+// SECTION HOOKS: har section ke do kaam. load = data laao, add = bottom bar ka "+" dabane par kaun sa form.
+// Naya section = SECTIONS mein entry + index.html mein <section> + yahan ek entry (ADD_A_SECTION.md dekho).
+const HOOKS = {
+  home: { load: () => { if (S.board === 'wanted') loadNeeds() }, add: () => show(S.board === 'wanted' ? nd.needForm(S.profile || {}) : ui.form(S.profile || {})) },
+  events: { load: () => loadEvents(), add: () => S.admin ? show(x.eventForm()) : toast('Only admins and club heads can post events') },
+  notes: { load: () => loadNotes(), add: () => show(x.noteForm()) },
+  me: { load: () => loadMe(), add: () => show(ui.form(S.profile || {})) }
+}
 
 async function load(reset) {
   if (S.busy) return; S.busy = true
   if (reset) { S.items = []; S.cursor = null; paint() }
   try {
-    const rows = await listItems({ cursor: S.cursor, q: S.q, type: S.type, cat: S.cat, ownerId: S.view === 'mine' ? S.user?.id : null, loggedIn: !!S.user })
+    const rows = await listItems({ cursor: S.cursor, q: S.q, type: S.type, cat: S.cat, ownerId: S.view === 'mine' ? S.user?.id : null })
     S.items.push(...rows); S.more = rows.length === PAGE; S.cursor = rows.at(-1)?.created_at ?? S.cursor
   } catch (e) { toast('Could not load items. Please try again.') }
   S.busy = false; paint(); resume()
@@ -41,15 +56,15 @@ document.addEventListener('click', async e => {
   const a = b.dataset.act, v = id => $('#' + id).value.trim()
   if (a === 'more') load(false)
   else if (a === 'close') { S.pending = null; hide() }
-  else if (a === 'login') { S.mode = 'login'; show(ui.loginForm(S)) }
+  else if (a === 'login') { S.mode = 'login'; showLogin() }
   else if (a === 'add') add()
-  else if (a === 'logout') { await logout(); S.revealed.clear(); hide(); toast('Logged out') }
+  else if (a === 'logout') { await logout(); S.revealed.clear(); phones.clear(); hide(); toast('Logged out') }
   else if (a === 'mine') { S.view = S.view === 'mine' ? 'all' : 'mine'; S.tab = 'home'; hide(); showTab(); load(true) }
   else if (a === 'open') { S.openId = b.dataset.id; S.gal = 0; show(ui.detail(open(), S, 0)); history.replaceState(null, '', '#item=' + S.openId) }
   else if (a === 'tab') { S.tab = b.dataset.t; showTab() }
   else if (a === 'tpl') { $('#d_t').value = b.dataset.t; $('#d_k').value = 'borrow' }
   else if (a === 'board') { S.board = b.dataset.v; $('#shop').hidden = S.board !== 'shop'; $('#wanted').hidden = S.board !== 'wanted'; paint(); if (S.board === 'wanted') loadNeeds() }
-  else if (a === 'help') { if (!S.user) { S.mode = 'login'; return show(ui.loginForm(S)) } S.revealed.add(b.dataset.id); await loadNeeds() }
+  else if (a === 'help') { if (!S.user) { S.mode = 'login'; return showLogin() } b.disabled = true; try { await revealContact('need', b.dataset.id); S.revealed.add(b.dataset.id); burst() } catch (err) { toast(reveal_err(err)) } await loadNeeds() }
   else if (a === 'delneed') { if (!confirm('Remove this request?')) return
     try { toast(await nd.delNeed(b.dataset.id) ? 'Request removed' : 'Not allowed'); loadNeeds() } catch (err) { toast('Could not remove it') } }
   else if (a === 'createneed') {
@@ -75,10 +90,10 @@ document.addEventListener('click', async e => {
     if (!confirm('Remove this ad permanently?')) return
     try { await deleteItem(S.myItems.find(i => i.id === b.dataset.id)); toast('Ad removed'); loadMe() } catch (err) { toast('Could not remove it') }
   } else if (a === 'opennotif') {
-    try { S.extra = S.items.find(i => i.id === b.dataset.id) || await getItem(b.dataset.id, true); if (!S.extra) return toast('This item is no longer available'); S.openId = S.extra.id; S.gal = 0; show(ui.detail(S.extra, S, 0)) }
+    try { S.extra = S.items.find(i => i.id === b.dataset.id) || await getItem(b.dataset.id); if (!S.extra) return toast('This item is no longer available'); S.openId = S.extra.id; S.gal = 0; show(ui.detail(S.extra, S, 0)) }
     catch (err) { toast('Could not open the item') }
   }
-  else if (a === 'me') S.user ? show(ui.me(S)) : (S.mode = 'login', show(ui.loginForm(S)))
+  else if (a === 'me') S.user ? show(ui.me(S)) : (S.mode = 'login', showLogin())
   else if (a === 'cat') { S.cat = S.cat === b.dataset.v ? 'all' : b.dataset.v; load(true) }
   else if (a === 'type') { S.type = b.dataset.v; load(true) }
   else if (a === 'createev') {
@@ -100,30 +115,31 @@ document.addEventListener('click', async e => {
   }
   else if (a === 'interested') {
     const id = b.dataset.id
-    if (!S.user) { S.pending = id; S.mode = 'login'; show(ui.loginForm(S)); return }   // login ke baad resume() isi item par wapas lata hai
+    if (!S.user) { S.pending = id; S.mode = 'login'; showLogin(); return }   // login ke baad resume() isi item par wapas lata hai
     b.disabled = true
     try {
-      const it = open(); if (!it.phone) Object.assign(it, await getItem(id))
+      const it = open(); it.phone = await revealContact('item', id)
       S.revealed.add(id); show(ui.detail(it, S, S.gal)); burst()
-    } catch (err) { toast('Could not load contact. Try again.'); b.disabled = false }
+    } catch (err) { toast(reveal_err(err)); b.disabled = false }
   }
   else if (a === 'gal') { S.gal = +b.dataset.k; show(ui.detail(open(), S, S.gal)) }
-  else if (a === 'mode') { S.mail = $('#em')?.value.trim() || S.mail; S.mode = b.dataset.m; show(ui.loginForm(S)) }
+  else if (a === 'mode') { S.mail = $('#em')?.value.trim() || S.mail; S.mode = b.dataset.m; showLogin() }
   else if (['signin', 'signup', 'forgot'].includes(a)) {
     S.mail = v('em'); const pw = $('#pw')?.value || ''
     if (!/^\S+@\S+\.\S+$/.test(S.mail)) return toast('Enter a valid email')
     if (a === 'signin' && !pw) return toast('Enter your password')
     if (a === 'signup' && !ui.checkRules(pw)) return toast('Please meet all the password rules')
+    if (captchaOn && !captchaToken()) return toast('Please complete the bot check first')
     b.disabled = true
     try {
-      if (a === 'signin') { await signIn(S.mail, pw); hide(); toast('Logged in') }
-      else { a === 'signup' ? await signUp(S.mail, pw) : await forgot(S.mail); S.vtype = a === 'signup' ? 'signup' : 'recovery'; S.mode = 'verify'; show(ui.loginForm(S)) }
-    } catch (err) { toast(err.code === 'weak_password' ? 'Password does not meet the rules' : a === 'signin' ? 'Wrong email or password' : 'Something went wrong. Try again in a moment.'); b.disabled = false }
+      if (a === 'signin') { await signIn(S.mail, pw, captchaToken()); hide(); toast('Logged in') }
+      else { a === 'signup' ? await signUp(S.mail, pw, captchaToken()) : await forgot(S.mail, captchaToken()); S.vtype = a === 'signup' ? 'signup' : 'recovery'; S.mode = 'verify'; showLogin() }
+    } catch (err) { toast(err.code === 'weak_password' ? 'Password does not meet the rules' : a === 'signin' ? 'Wrong email or password' : 'Something went wrong. Try again in a moment.'); resetCaptcha(); b.disabled = false }
   } else if (a === 'verify') {
     b.disabled = true
     try {
       await verifyCode(S.mail, v('cd'), S.vtype)
-      if (S.vtype === 'recovery') { S.mode = 'reset'; show(ui.loginForm(S)) } else { hide(); toast('Account created. You are logged in.') }
+      if (S.vtype === 'recovery') { S.mode = 'reset'; showLogin() } else { hide(); toast('Account created. You are logged in.') }
     } catch (err) { toast('Wrong or expired code'); b.disabled = false }
   } else if (a === 'setpw') {
     const pw = $('#pw').value; if (!ui.checkRules(pw)) return toast('Please meet all the password rules'); b.disabled = true
@@ -149,7 +165,7 @@ document.addEventListener('click', async e => {
 // Login/logout hote hi apne aap list refresh (phone dikhna/chhupna). Pehli baar bhi yahi chalta hai.
 supabase.auth.onAuthStateChange((_ev, session) => {
   S.user = session?.user ?? null; if (!S.user) S.view = 'all'; load(true).then(openHash)
-  setTimeout(async () => { await loadUserData(); paint(); if (S.tab === 'events') loadEvents(); if (S.tab === 'me') loadMe(); if (S.board === 'wanted') loadNeeds() }, 0)   // callback ke andar await nahi, isliye setTimeout
+  setTimeout(async () => { await loadUserData(); paint(); HOOKS[S.tab]?.load() }, 0)   // callback ke andar await nahi, isliye setTimeout
 })
 
 // Live checklist: har key press par rules green/grey hote hain
@@ -158,13 +174,17 @@ document.addEventListener('input', e => {
   ui.RULES.forEach(([k, , test]) => $(`#rules [data-r="${k}"]`).classList.toggle('ok', test(e.target.value)))
 })
 
+// The server decides whether a contact can be revealed (login + 20 new contacts per day); show its message when it says no.
+const reveal_err = e => /limit/i.test(e?.message || '') ? e.message : 'Could not load the contact. Try again.'
 // Login ke baad: jis item par "Interested" dabaya tha, wahi dobara kholo aur contact reveal karo
 async function resume() {
   if (!S.pending || !S.user) return
   const id = S.pending; S.pending = null
   try { S.extra = S.items.find(i => i.id === id) || await getItem(id) } catch (e) { return }
   if (!S.extra) return
-  S.openId = id; S.gal = 0; S.revealed.add(id); show(ui.detail(open(), S, 0)); burst(); toast('You are in! Contact the seller below.')
+  S.openId = id; S.gal = 0
+  try { open().phone = await revealContact('item', id); S.revealed.add(id); burst(); toast('You are in! Contact the seller below.') } catch (err) { toast(reveal_err(err)) }
+  show(ui.detail(open(), S, 0))
 }
 // Confetti: emojis upar udte hain, 1 second mein hat jate hain
 function burst() {
@@ -176,24 +196,22 @@ function burst() {
   }
 }
 
-// "+" button tab ke hisaab se alag form kholta hai
+// "+" button: login chahiye, phir current section ka apna form (HOOKS.add)
 function add() {
-  if (!S.user) { S.mode = 'login'; return show(ui.loginForm(S)) }
-  if (S.tab === 'home' && S.board === 'wanted') return show(nd.needForm(S.profile || {}))
-  if (S.tab === 'events') return S.admin ? show(x.eventForm()) : toast('Only admins and club heads can post events')
-  show(S.tab === 'notes' ? x.noteForm() : ui.form(S.profile || {}))
+  if (!S.user) { S.mode = 'login'; return showLogin() }
+  HOOKS[S.tab].add()
 }
+// Tab badalna: baaki sections chhupao, naya 3D flip ke saath dikhao, uska data laao
 function showTab() {
-  SECTIONS.map(s => s.id).forEach(t => { $('#' + t).hidden = t !== S.tab })
-  paint(); scrollTo(0, 0)
-  if (S.tab === 'events') loadEvents(); if (S.tab === 'notes') loadNotes(); if (S.tab === 'me') loadMe()
+  SECTIONS.forEach(sec => { const el = $('#' + sec.id), on = sec.id === S.tab; el.hidden = !on; if (on) { el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter') } })
+  paint(); scrollTo(0, 0); HOOKS[S.tab]?.load()
 }
 async function loadEvents() { try { S.events = await x.listEvents() } catch (e) { toast('Could not load events') } $('#evlist').innerHTML = x.eventCards(S.events, S) }
 async function loadNotes() { try { S.notes = await x.listNotes(S.nq) } catch (e) { toast('Could not load notes') } $('#nlist').innerHTML = x.noteCards(S.notes, S) }
 // Shared link (#item=...) se aaye to wahi item khol do
 async function openHash() {
   const id = new URLSearchParams(location.hash.slice(1)).get('item'); if (!id || S.openId) return
-  try { S.extra = S.items.find(i => i.id === id) || await getItem(id, !!S.user) } catch (e) { return }
+  try { S.extra = S.items.find(i => i.id === id) || await getItem(id) } catch (e) { return }
   if (S.extra) { S.openId = id; S.gal = 0; show(ui.detail(open(), S, 0)) }
 }
 
@@ -204,14 +222,14 @@ async function loadUserData() {
 }
 async function loadMe() {
   if (S.user) try {
-    if (S.sub === 'ads') S.myItems = await listItems({ cursor: null, q: '', type: 'all', cat: 'all', ownerId: S.user.id, loggedIn: true })
+    if (S.sub === 'ads') S.myItems = await listItems({ cursor: null, q: '', type: 'all', cat: 'all', ownerId: S.user.id })
     else if (S.sub === 'saved') S.savedItems = await acct.listSaved()
     else { S.notifs = await acct.listNotifs(); if (S.unread) { await acct.markRead(); S.unread = 0; $('#tabs').innerHTML = ui.tabs(S) } }   // list memory mein hai, to unread highlight is baar dikhega
   } catch (e) { toast('Could not load your dashboard') }
   $('#medash').innerHTML = acct.dash(S)
 }
 async function toggleSave(id) {
-  if (!S.user) { S.mode = 'login'; return show(ui.loginForm(S)) }
+  if (!S.user) { S.mode = 'login'; return showLogin() }
   const on = !S.saved.has(id); on ? S.saved.add(id) : S.saved.delete(id)
   document.querySelectorAll(`[data-act="save"][data-id="${id}"]`).forEach(el => el.classList.toggle('on', on))   // turant dikhao, server baad mein
   try { await acct.setSaved(S.user.id, id, on); if (S.tab === 'me') loadMe() }
@@ -225,7 +243,7 @@ try { const t = localStorage.getItem('theme'); if (t) document.documentElement.d
 // har minute naye alerts check (tab dikh raha ho tabhi)
 setInterval(async () => { if (!S.user || document.hidden) return; try { S.unread = await acct.unreadCount(); $('#tabs').innerHTML = ui.tabs(S) } catch (e) {} }, 60000)
 
-async function loadNeeds() { try { S.needs = await nd.listNeeds(!!S.user) } catch (e) { toast('Could not load requests') } $('#wlist').innerHTML = nd.needCards(S.needs, S) }
+async function loadNeeds() { try { S.needs = await nd.listNeeds() } catch (e) { toast('Could not load requests') } $('#wlist').innerHTML = nd.needCards(S.needs, S) }
 
 // 3D tilt: mouse ke saath card ghoomta hai (phone par band, reduced-motion par bhi band)
 document.addEventListener('pointermove', e => {
@@ -238,3 +256,5 @@ document.addEventListener('pointerout', e => {
   const c = e.target.closest?.('.card, .ev, .note, .ad')
   if (c && !c.contains(e.relatedTarget)) { c.style.removeProperty('--rx'); c.style.removeProperty('--ry') }
 })
+
+mountCubes(SECTIONS)
