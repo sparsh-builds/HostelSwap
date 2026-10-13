@@ -1,7 +1,7 @@
 import { supabase } from './supabase.js'
 export const PAGE = 20
 // Phone column anon ke liye band hai (SQL mein revoke), isliye logout user columns ki list deta hai.
-export const PUB = 'id,created_at,owner_id,title,cat,type,price,orig,cond,seller_name,photos,docs'
+export const PUB = 'id,created_at,owner_id,title,cat,type,price,orig,cond,seller_name,photos,docs,available_until'
 export const imgUrl = p => supabase.storage.from('photos').getPublicUrl(p).data.publicUrl
 
 // Keyset pagination: "is time se purane 20 do". OFFSET se tez, kyunki lakhon rows skip nahi karni padti.
@@ -12,6 +12,7 @@ export async function listItems({ cursor, q, type, cat, ownerId, loggedIn }) {
   if (cat && cat !== 'all') qb = qb.eq('cat', cat)
   if (q) qb = qb.ilike('title', `%${q.replace(/[%,_]/g, ' ')}%`)
   if (ownerId) qb = qb.eq('owner_id', ownerId)
+  else qb = qb.or(`available_until.is.null,available_until.gte.${new Date().toLocaleDateString('en-CA')}`)   // seller ki date nikal gayi to browse se hat jata hai (owner ko My ads mein dikhta hai)
   const { data, error } = await qb
   if (error) throw error
   return data

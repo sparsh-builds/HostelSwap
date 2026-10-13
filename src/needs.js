@@ -1,0 +1,34 @@
+import { supabase } from './supabase.js'
+import { esc, ago } from './ui.js'
+
+const COLS = 'id,created_at,owner_id,title,details,kind,needed_from,needed_by,budget,by_name'
+const today = () => new Date().toLocaleDateString('en-CA')   // aaj ki date (YYYY-MM-DD), local timezone mein
+export async function listNeeds(loggedIn) {   // phone sirf login wale ko; expire hui requests chhupi rehti hain
+  const { data, error } = await supabase.from('needs').select(loggedIn ? COLS + ',phone' : COLS)
+    .or(`needed_by.is.null,needed_by.gte.${today()}`).order('created_at', { ascending: false }).limit(50)
+  if (error) throw error; return data }
+export async function addNeed(f) { const { error } = await supabase.from('needs').insert(f); if (error) throw error }
+export async function delNeed(id) { const { data, error } = await supabase.from('needs').delete().eq('id', id).select('id'); if (error) throw error; return data.length > 0 }
+
+const KIND = { borrow: '🤝 Borrow for a while', buy: '🛒 Want to buy' }
+const fmt = d => new Date(d + 'T12:00:00').toLocaleDateString([], { day: 'numeric', month: 'short' })
+export const modeChips = S => [['shop', '🛍 For sale'], ['wanted', '🙋 Wanted']].map(([v, t]) => `<button class="${S.board === v ? 'on' : ''}" data-act="board" data-v="${v}">${t}</button>`).join('')
+export const needCards = (list, S) => list.map(d => {
+  const mine = S.user && d.owner_id === S.user.id
+  const contact = `<b>${esc(d.phone)}</b><a class="btn acc sm" href="tel:+91${esc(d.phone)}">📞 Call</a>
+    <a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/91${esc(d.phone)}?text=${encodeURIComponent('Hi, I saw your request for ' + d.title + ' on HostelSwap. I can help.')}">WhatsApp</a>`
+  return `<div class="ev"><div class="evb"><span class="tag">${KIND[d.kind]}</span><h3>${esc(d.title)}</h3>${d.details ? `<p>${esc(d.details)}</p>` : ''}
+  <div class="meta">${d.needed_from && d.needed_by ? '📅 ' + fmt(d.needed_from) + ' to ' + fmt(d.needed_by) + ' · ' : d.needed_by ? '📅 needed by ' + fmt(d.needed_by) + ' · ' : ''}${d.budget ? '💰 up to ₹' + d.budget + ' · ' : ''}${esc(d.by_name)} · ${ago(d.created_at)}</div>
+  <div class="row" style="margin-top:10px">${mine ? '' : S.revealed.has(d.id) && d.phone ? contact : `<button class="btn acc sm" data-act="help" data-id="${d.id}">🙋 I can help</button>`}
+  ${mine || S.admin ? `<button class="btn ghost sm" data-act="delneed" data-id="${d.id}">Remove</button>` : ''}</div></div></div>` }).join('')
+  || '<div class="empty">No requests right now. Need something? Tap ＋ and ask.</div>'
+export const needForm = p => `<div class="row" style="justify-content:space-between"><h2>I need…</h2><button class="btn ghost sm" data-act="close">✕</button></div>
+  <div class="chips" style="padding-bottom:8px">${[['🧮 Calculator', 'Scientific calculator (exam)'], ['👔 Blazer', 'Blazer'], ['🥼 Lab coat', 'Lab coat'], ['📐 Drafter', 'Engineering drafter'], ['📚 Book', 'Textbook for a week']].map(([l, t]) => `<button type="button" data-act="tpl" data-t="${esc(t)}">${l}</button>`).join('')}</div>
+  <label>What do you need?<input class="f" id="d_t" maxlength="80" placeholder="Blazer for an interview, scientific calculator…"></label>
+  <label>Type<select class="f" id="d_k"><option value="borrow">Borrow for a while</option><option value="buy">Want to buy</option></select></label>
+  <label>Details (optional)<textarea class="f" id="d_x" maxlength="300" rows="2" placeholder="Size, model, how long…"></textarea></label>
+  <div class="row"><label style="flex:1">From<input class="f" id="d_f" type="date" min="${today()}"></label><label style="flex:1">Until<input class="f" id="d_d" type="date" min="${today()}"></label></div>
+  <label>Budget ₹ (optional)<input class="f" id="d_b" type="number" min="0" max="100000"></label>
+  <div class="row"><label style="flex:2">Your name (+ block)<input class="f" id="d_n" maxlength="40" value="${esc(p.name ? p.name + (p.block ? ', ' + p.block : '') : '')}"></label>
+  <label style="flex:1">Mobile<input class="f" id="d_m" inputmode="numeric" maxlength="10" value="${esc(p.phone || '')}"></label></div>
+  <button class="btn acc" data-act="createneed" style="width:100%">Post request</button>`
