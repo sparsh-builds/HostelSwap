@@ -1,5 +1,5 @@
 import { supabase } from './supabase.js'
-import { PUB, imgUrl, compress } from './items.js'
+import { PUB, imgUrl, compress, uuid } from './items.js'
 import { esc, ago, cards, EMOJI } from './ui.js'
 
 // ---------- data ----------
@@ -7,7 +7,7 @@ const avatarUrl = p => supabase.storage.from('avatars').getPublicUrl(p).data.pub
 export async function getProfile(uid) { const { data } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle(); return data }
 export async function saveProfile(uid, f, file, old) {
   let avatar = old || null
-  if (file) { avatar = `${uid}/${crypto.randomUUID()}.jpg`
+  if (file) { avatar = `${uid}/${uuid()}.jpg`
     const up = await supabase.storage.from('avatars').upload(avatar, await compress(file, 300), { contentType: 'image/jpeg', cacheControl: '31536000' }); if (up.error) throw up.error }
   const { data, error } = await supabase.from('profiles').upsert({ id: uid, ...f, avatar }).select().single(); if (error) throw error
   if (file && old) await supabase.storage.from('avatars').remove([old])

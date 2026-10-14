@@ -1,5 +1,6 @@
 import { supabase } from './supabase.js'
 import { esc, ago } from './ui.js'
+import { uuid } from './items.js'
 
 // ---------- data ----------
 export const isAdmin = async uid => { if (!uid) return false
@@ -16,7 +17,7 @@ export async function listNotes(q) {
   if (q) { const t = q.replace(/[%,()]/g, ' '); qb = qb.or(`title.ilike.%${t}%,subject.ilike.%${t}%`) }
   const { data, error } = await qb; if (error) throw error; return data }
 export async function addNote(uid, f, file) {
-  const path = `${uid}/${crypto.randomUUID()}.pdf`
+  const path = `${uid}/${uuid()}.pdf`
   const up = await supabase.storage.from('notes').upload(path, file, { contentType: 'application/pdf' }); if (up.error) throw up.error
   const { error } = await supabase.from('notes').insert({ ...f, file_path: path, size_kb: Math.max(1, Math.round(file.size / 1024)) })
   if (error) { await supabase.storage.from('notes').remove([path]); throw error } }

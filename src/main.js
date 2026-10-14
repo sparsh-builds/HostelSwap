@@ -86,7 +86,7 @@ document.addEventListener('click', async e => {
     if (v('l_t').length < 3) return toast('Say what it is'); if (v('l_p').length < 2) return toast('Say where it happened'); if (v('l_n').length < 2) return toast('Enter your name'); if (!/^\d{10}$/.test(v('l_m'))) return toast('Enter a 10-digit mobile number')
     b.disabled = true
     try { await lf.addLF(S.user.id, { kind: S.lfPick, title: v('l_t'), place: v('l_p'), happened_on: v('l_d') || undefined, details: v('l_x') || null, by_name: v('l_n'), phone: v('l_m') }, $('#l_ph').files[0]); hide(); toast('Posted. Share it in your hostel group too.'); S.lfk = 'all'; loadLF() }
-    catch (err) { toast(/Limit/.test(err.message) ? 'Limit reached: 5 open posts. Close one first.' : 'Could not post. Try again.'); b.disabled = false }
+    catch (err) { toast(/Limit/.test(err.message) ? 'Limit reached: 5 open posts. Close one first.' : whyFail(err)); b.disabled = false }
   }
   else if (a === 'createneed') {
     if (v('d_t').length < 3) return toast('Describe what you need'); if (v('d_n').length < 2) return toast('Enter your name'); if (!/^\d{10}$/.test(v('d_m'))) return toast('Enter a 10-digit mobile number')
@@ -129,7 +129,7 @@ document.addEventListener('click', async e => {
     if (f.size > 5 * 1048576) return toast('PDF must be under 5 MB')
     b.disabled = true; b.textContent = 'Uploading…'
     try { await x.addNote(S.user.id, { title: v('n_t'), subject: v('n_s'), sem: +v('n_m'), by_name: v('n_n') }, f); hide(); toast('Notes shared'); loadNotes() }
-    catch (err) { toast('Upload failed. Try again.'); b.disabled = false; b.textContent = 'Share notes' }
+    catch (err) { toast(whyFail(err, 'upload')); b.disabled = false; b.textContent = 'Share notes' }
   } else if (a === 'delev' || a === 'delnote') {
     if (!confirm('Delete this permanently?')) return
     try { const ok = a === 'delev' ? await x.delEvent(b.dataset.id) : await x.delNote(S.notes.find(n => n.id === b.dataset.id)); toast(ok ? 'Removed' : 'Not allowed'); a === 'delev' ? loadEvents() : loadNotes() }
@@ -180,7 +180,7 @@ document.addEventListener('click', async e => {
     try {
       await createItem(S.user.id, { title: v('a_t'), cat: v('a_c'), type: ty, price: ty === 'free' ? 0 : +v('a_p'), orig: +v('a_o') || 0, cond: v('a_d') || 'Good', seller_name: v('a_n'), phone: v('a_m'), available_until: v('a_u') || null }, ph, dc)
       show(ui.success(v('a_t'))); load(true)
-    } catch (err) { toast(/Limit/.test(err.message) ? 'Limit reached: 10 listings per user' : 'Something went wrong. Try again.'); b.disabled = false; b.textContent = 'Publish listing' }
+    } catch (err) { toast(/Limit/.test(err.message) ? 'Limit reached: 10 listings per user' : whyFail(err, 'publish')); b.disabled = false; b.textContent = 'Publish listing' }
   }
 })
 
@@ -197,6 +197,18 @@ document.addEventListener('input', e => {
 })
 
 // The server decides whether a contact can be revealed (login + 20 new contacts per day); show its message when it says no.
+// Upload/publish fail hone ki asli wajah user ko dikhao (pehle sab "Something went wrong" tha).
+const whyFail = (e, what = 'post') => {
+  console.error(e)
+  const m = String(e?.message || e || '')
+  if (/^BAD_IMAGE$/.test(m)) return 'Could not read a photo. Pick it again from Gallery, or choose a smaller one.'
+  if (/Limit/i.test(m)) return m
+  if (/row-level security|violates|not allowed|403|unauthorized|jwt/i.test(m)) return 'Not allowed. Log out, log in again and retry.'
+  if (/payload too large|too large|413/i.test(m)) return 'Photo is too large. Pick a smaller one.'
+  if (/failed to fetch|networkerror|load failed|timeout|network/i.test(m)) return 'Network problem. Check your internet and retry.'
+  if (/randomUUID|is not a function|undefined/i.test(m)) return 'Your browser is too old. Open the site in latest Chrome.'
+  return `Could not ${what}. (${m.slice(0, 60) || 'unknown error'})`
+}
 const reveal_err = e => /limit/i.test(e?.message || '') ? e.message : 'Could not load the contact. Try again.'
 // Login ke baad: jis item par "Interested" dabaya tha, wahi dobara kholo aur contact reveal karo
 async function resume() {

@@ -26,28 +26,59 @@ export async function listItems({ cursor, q, type, cat, ownerId }) {
   return withPhones(data)
 }
 
-export function compress(file, max = 900) {   // 900px, jpeg 70%: ~100KB. Bandwidth aur storage dono bachta hai
-  return new Promise((res, rej) => {
-    const img = new Image()
-    img.onload = () => {
-      const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas')
-      c.width = img.width * k; c.height = img.height * k
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
-      c.toBlob(b => res(b), 'image/jpeg', 0.7); URL.revokeObjectURL(img.src)
+// crypto.randomUUID() purane Android Chrome / in-app browsers mein nahi hota, isliye fallback.
+export const uuid = () => {
+  if (globalThis.crypto?.randomUUID) return crypto.randomUUID()
+  const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128
+  const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('')
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
+}
+
+// Photo ko chhota karke JPEG banata hai. Kam RAM wale Android phones par bhi chale, isliye:
+// createImageBitmap (kam memory) -> fail ho to <img> -> fail ho to saaf error, kabhi null blob upload nahi.
+export async function compress(file, max = 900) {
+  let src, w, h, bmp
+  try {
+    if (globalThis.createImageBitmap) {
+      try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }) } catch (e) { bmp = await createImageBitmap(file) }
+      src = bmp; w = bmp.width; h = bmp.height
     }
-    img.onerror = () => rej(new Error('Image padh nahi paye')); img.src = URL.createObjectURL(file)
-  })
+  } catch (e) { bmp = null }
+  if (!src) {
+    const url = URL.createObjectURL(file)
+    try {
+      src = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('BAD_IMAGE')); i.src = url })
+      w = src.naturalWidth; h = src.naturalHeight
+    } finally { URL.revokeObjectURL(url) }
+  }
+  if (!w || !h) throw new Error('BAD_IMAGE')
+  const k = Math.min(1, max / Math.max(w, h)), c = document.createElement('canvas')
+  c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k))
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height)
+  if (bmp?.close) bmp.close()
+  const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.7))
+  c.width = c.height = 0   // canvas memory turant wapas
+  if (!blob) throw new Error('BAD_IMAGE')
+  return blob
 }
 export async function upload(uid, file) {
-  const path = `${uid}/${crypto.randomUUID()}.jpg`   // unique naam = kabhi change nahi hoga = 1 saal cache safe
+  const path = `${uid}/${uuid()}.jpg`   // unique naam = kabhi change nahi hoga = 1 saal cache safe
   const { error } = await supabase.storage.from('photos').upload(path, await compress(file), { contentType: 'image/jpeg', cacheControl: '31536000' })
   if (error) throw error
   return path
 }
+// Ek ke baad ek (parallel nahi): 4-6 badi photos ek saath decode karne se Android tab crash ho jata hai.
+const uploadAll = async (uid, files, done) => { for (const f of files) done.push(await upload(uid, f)); return done }
 export async function createItem(uid, fields, photoFiles, docFiles) {
-  const [photos, docs] = await Promise.all([photoFiles, docFiles].map(fs => Promise.all(fs.map(f => upload(uid, f)))))
-  const { error } = await supabase.from('items').insert({ ...fields, photos, docs })
-  if (error) { await supabase.storage.from('photos').remove([...photos, ...docs]); throw error }  // fail ho to orphan photos saaf
+  const photos = [], docs = []
+  try {
+    await uploadAll(uid, photoFiles, photos); await uploadAll(uid, docFiles, docs)
+    const { error } = await supabase.from('items').insert({ ...fields, photos, docs })
+    if (error) throw error
+  } catch (e) {
+    if (photos.length + docs.length) await supabase.storage.from('photos').remove([...photos, ...docs]).catch(() => {})  // fail ho to orphan photos saaf
+    throw e
+  }
 }
 export async function deleteItem(item) {
   const { data, error } = await supabase.from('items').delete().eq('id', item.id).select('id')
