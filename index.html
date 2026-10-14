@@ -2,11 +2,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>HostelSwap</title>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
-<iink rel = "icon" href = "/favicon.ico" type = "image/x-icon">
 </head><body><div class="wrap">
-<header><div class="logo">Hostel<span>Swap</span></div><div class="row" id="nav"></div></header>
+<header><div class="logo">Hostel<span>Swap</span></div><nav class="links" id="links" aria-label="Sections"></nav><div class="hnav" id="nav"></div></header>
 <section id="home">
-<div class="hero"><div class="scene" data-for="home" aria-hidden="true"></div><h1 id="heroT">Leaving the hostel?<br><em>Pass it on.</em></h1><p id="heroP">List your cooler, books or mattress with photos and a bill. Remove it once it is sold.</p></div>
+<div class="hero"><div class="scene" data-for="home" aria-hidden="true"></div><h1 id="heroT">Leaving the hostel?<br>Pass it on.</h1><p id="heroP">List your cooler, books or mattress with photos and a bill. Remove it once it is sold.</p></div>
 <div class="chips" id="mode"></div>
 <div id="shop">
 <div class="bar"><input id="q" placeholder="Search coolers, books, mattresses…" aria-label="Search"></div>
@@ -14,11 +13,12 @@
 <div id="list" class="grid"></div>
 <button class="btn ghost more" id="more" data-act="more" hidden>Load more</button>
 </div>
-<div id="wanted" hidden><p class="meta" style="margin:0 0 12px">Tap ＋ below to post what you need.</p><div id="wlist" class="stack"></div></div>
+<div id="wanted" hidden><p class="meta" style="margin:0 0 12px">Use the Post button to ask for something.</p><div id="wlist" class="stack"></div></div>
 </section>
-<section id="events" hidden><div class="hero"><div class="scene" data-for="events" aria-hidden="true"></div><h1>Events &amp; <em>tournaments</em></h1><p>Hostel tournaments, club events and notices in one place.</p></div><div id="evlist" class="stack"></div></section>
-<section id="notes" hidden><div class="hero"><div class="scene" data-for="notes" aria-hidden="true"></div><h1>Share <em>notes</em></h1><p>Upload PDF notes for your juniors. Download what you need.</p></div>
+<section id="events" hidden><div class="hero"><div class="scene" data-for="events" aria-hidden="true"></div><h1>Events and tournaments</h1><p>Hostel tournaments, club events and notices in one place.</p></div><div id="evlist" class="stack"></div></section>
+<section id="notes" hidden><div class="hero"><div class="scene" data-for="notes" aria-hidden="true"></div><h1>Share notes</h1><p>Upload PDF notes for your juniors. Download what you need.</p></div>
 <div class="bar"><input id="nq" placeholder="Search by title or subject…" aria-label="Search notes"></div><div id="nlist" class="stack"></div></section>
+<section id="lost" hidden><div class="hero"><div class="scene" data-for="lost" aria-hidden="true"></div><h1>Lost and found</h1><p>Lost something in the hostel? Found something? Post it so it gets back to its owner.</p></div><div class="chips" id="lfchips"></div><div id="lflist" class="stack"></div></section>
 <section id="me" hidden><div id="medash"></div></section>
 </div><nav id="tabs"></nav>
 <div id="modal" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div>

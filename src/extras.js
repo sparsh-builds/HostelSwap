@@ -25,14 +25,14 @@ const noteUrl = p => supabase.storage.from('notes').getPublicUrl(p).data.publicU
 
 // ---------- UI ----------
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const KIND = { tournament: '🏆 Tournament', club: '🎭 Club event', cultural: '🎉 Cultural', notice: '📢 Notice' }
+const KIND = { tournament: 'Tournament', club: 'Club event', cultural: 'Cultural', notice: 'Notice' }
 const empty = t => `<div class="empty">${t}</div>`
 export const eventCards = (list, S) => list.map(e => { const d = new Date(e.starts_at)
   return `<div class="ev"><div class="date"><b>${d.getDate()}</b>${MON[d.getMonth()]}</div><div class="evb"><span class="tag">${KIND[e.kind]}</span><h3>${esc(e.title)}</h3>
-  <div class="meta">🕒 ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · 📍 ${esc(e.venue)}</div>${e.description ? `<p>${esc(e.description)}</p>` : ''}
+  <div class="meta">${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} at ${esc(e.venue)}</div>${e.description ? `<p>${esc(e.description)}</p>` : ''}
   <a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(e.title + ' on ' + d.getDate() + ' ' + MON[d.getMonth()] + ' at ' + e.venue + ' | HostelSwap')}">Share</a>
   ${S.admin ? `<button class="btn ghost sm" data-act="delev" data-id="${e.id}">Remove</button>` : ''}</div></div>` }).join('') || empty('No upcoming events yet.')
-export const noteCards = (list, S) => list.map(n => `<div class="note"><div class="ico">📄</div><div class="nb"><h3>${esc(n.title)}</h3>
+export const noteCards = (list, S) => list.map(n => `<div class="note"><div class="ico" aria-hidden="true">PDF</div><div class="nb"><h3>${esc(n.title)}</h3>
   <div class="meta">${esc(n.subject)} · Sem ${n.sem} · ${n.size_kb > 1024 ? (n.size_kb / 1024).toFixed(1) + ' MB' : n.size_kb + ' KB'} · by ${esc(n.by_name)} · ${ago(n.created_at)}</div></div>
   <a class="btn acc sm" href="${esc(noteUrl(n.file_path))}" target="_blank" rel="noopener">Download</a>
   ${S.user && (n.owner_id === S.user.id || S.admin) ? `<button class="btn ghost sm" data-act="delnote" data-id="${n.id}" aria-label="Delete">🗑</button>` : ''}</div>`).join('') || empty('No notes yet. Be the first to share!')

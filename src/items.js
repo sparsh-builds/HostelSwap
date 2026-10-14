@@ -38,7 +38,7 @@ export function compress(file, max = 900) {   // 900px, jpeg 70%: ~100KB. Bandwi
     img.onerror = () => rej(new Error('Image padh nahi paye')); img.src = URL.createObjectURL(file)
   })
 }
-async function upload(uid, file) {
+export async function upload(uid, file) {
   const path = `${uid}/${crypto.randomUUID()}.jpg`   // unique naam = kabhi change nahi hoga = 1 saal cache safe
   const { error } = await supabase.storage.from('photos').upload(path, await compress(file), { contentType: 'image/jpeg', cacheControl: '31536000' })
   if (error) throw error

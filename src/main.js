@@ -7,21 +7,22 @@ import { signIn, signUp, verifyCode, forgot, setPassword, logout } from './auth.
 import * as x from './extras.js'
 import * as acct from './account.js'
 import * as nd from './needs.js'
+import * as lf from './lostfound.js'
 import { SECTIONS } from './sections.js'
 import { mountCubes } from './cube.js'
 
 const $ = s => document.querySelector(s)
 const showLogin = () => { show(ui.loginForm(S)); if (['login', 'signup', 'forgot'].includes(S.mode)) mountCaptcha() }
 // STATE: poore app ka data ek jagah. Badlo, phir load()/paint() chalao.
-const S = { user: null, items: [], cursor: null, more: false, busy: false, view: 'all', q: '', type: 'all', openId: null, gal: 0, mode: 'login', vtype: 'signup', mail: '', pending: null, extra: null, revealed: new Set(), tab: 'home', cat: 'all', events: [], notes: [], nq: '', admin: false, saved: new Set(), profile: null, unread: 0, sub: 'ads', board: 'shop', needs: [], myItems: [], savedItems: [], notifs: [] }
+const S = { user: null, items: [], cursor: null, more: false, busy: false, view: 'all', q: '', type: 'all', openId: null, gal: 0, mode: 'login', vtype: 'signup', mail: '', pending: null, extra: null, revealed: new Set(), tab: 'home', menu: false, lf: [], lfk: 'all', lfPick: 'lost', cat: 'all', events: [], notes: [], nq: '', admin: false, saved: new Set(), profile: null, unread: 0, sub: 'ads', board: 'shop', needs: [], myItems: [], savedItems: [], notifs: [] }
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2400) }
 const show = html => { $('#sheet').innerHTML = html; $('#modal').classList.add('open') }
 const hide = () => { $('#modal').classList.remove('open'); S.openId = null; history.replaceState(null, '', location.pathname) }
 const open = () => S.items.find(i => i.id === S.openId) || S.extra
-function paint() { $('#nav').innerHTML = ui.nav(S); $('#chips').innerHTML = ui.chips(S); $('#mode').innerHTML = nd.modeChips(S); $('#tabs').innerHTML = ui.tabs(S); $('#list').innerHTML = S.busy && !S.items.length ? ui.skeleton() : ui.cards(S.items, S); $('#more').hidden = !S.more
+function paint() { $('#lfchips').innerHTML = lf.lfChips(S); $('#nav').innerHTML = ui.nav(S); $('#links').innerHTML = ui.links(S); $('#chips').innerHTML = ui.chips(S); $('#mode').innerHTML = nd.modeChips(S); $('#tabs').innerHTML = ui.tabs(S); $('#list').innerHTML = S.busy && !S.items.length ? ui.skeleton() : ui.cards(S.items, S); $('#more').hidden = !S.more
   const w = S.board === 'wanted'   // hero ka text For sale / Wanted ke saath badalta hai
-  $('#heroT').innerHTML = w ? 'Need something?<br><em>Just ask.</em>' : 'Leaving the hostel?<br><em>Pass it on.</em>'
+  $('#heroT').innerHTML = w ? 'Need something?<br>Just ask.' : 'Leaving the hostel?<br>Pass it on.'
   $('#heroP').textContent = w ? 'A calculator for exam day, a blazer for an interview. Post what you need and someone nearby can lend it.' : 'List your cooler, books or mattress with photos and a bill. Remove it once it is sold.' }
 
 // SECTION HOOKS: har section ke do kaam. load = data laao, add = bottom bar ka "+" dabane par kaun sa form.
@@ -30,6 +31,7 @@ const HOOKS = {
   home: { load: () => { if (S.board === 'wanted') loadNeeds() }, add: () => show(S.board === 'wanted' ? nd.needForm(S.profile || {}) : ui.form(S.profile || {})) },
   events: { load: () => loadEvents(), add: () => S.admin ? show(x.eventForm()) : toast('Only admins and club heads can post events') },
   notes: { load: () => loadNotes(), add: () => show(x.noteForm()) },
+  lost: { load: () => loadLF(), add: () => { S.lfPick = 'lost'; show(lf.lfForm(S.profile || {})) } },
   me: { load: () => loadMe(), add: () => show(ui.form(S.profile || {})) }
 }
 
@@ -47,26 +49,45 @@ const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = se
 $('#q').addEventListener('input', debounce(e => { S.q = e.target.value.trim(); load(true) }, 300))
 $('#nq').addEventListener('input', debounce(e => { S.nq = e.target.value.trim(); loadNotes() }, 300))
 document.addEventListener('change', e => { if (e.target.id === 'a_ph') $('#prev').innerHTML = [...e.target.files].slice(0, 4).map(f => `<img src="${URL.createObjectURL(f)}" alt="">`).join('') })
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { S.pending = null; hide() } })
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { S.pending = null; if (S.menu) { S.menu = false; paint() } hide() } })
 
 // EVENT DELEGATION: ek listener, data-act se kaam decide hota hai
 document.addEventListener('click', async e => {
   if (e.target.id === 'modal') { S.pending = null; return hide() }
-  const b = e.target.closest('[data-act]'); if (!b) return
+  const b = e.target.closest('[data-act]')
+  if (S.menu && b?.dataset.act !== 'menu') { S.menu = false; paint() }   // any other click closes the account menu
+  if (!b) return
   const a = b.dataset.act, v = id => $('#' + id).value.trim()
   if (a === 'more') load(false)
   else if (a === 'close') { S.pending = null; hide() }
   else if (a === 'login') { S.mode = 'login'; showLogin() }
   else if (a === 'add') add()
-  else if (a === 'logout') { await logout(); S.revealed.clear(); phones.clear(); hide(); toast('Logged out') }
-  else if (a === 'mine') { S.view = S.view === 'mine' ? 'all' : 'mine'; S.tab = 'home'; hide(); showTab(); load(true) }
+  else if (a === 'logout') { await logout(); S.revealed.clear(); phones.clear(); S.menu = false; hide(); toast('Logged out') }
+  else if (a === 'mine') { S.view = S.view === 'mine' ? 'all' : 'mine'; S.tab = 'home'; S.board = 'shop'; hide(); showTab(); load(true) }
   else if (a === 'open') { S.openId = b.dataset.id; S.gal = 0; show(ui.detail(open(), S, 0)); history.replaceState(null, '', '#item=' + S.openId) }
-  else if (a === 'tab') { S.tab = b.dataset.t; showTab() }
+  else if (a === 'tab') { const t = b.dataset.t; if (t === 'wanted') { S.tab = 'home'; S.board = 'wanted' } else { S.tab = t; if (t === 'home') S.board = 'shop' } showTab() }
   else if (a === 'tpl') { $('#d_t').value = b.dataset.t; $('#d_k').value = 'borrow' }
   else if (a === 'board') { S.board = b.dataset.v; $('#shop').hidden = S.board !== 'shop'; $('#wanted').hidden = S.board !== 'wanted'; paint(); if (S.board === 'wanted') loadNeeds() }
   else if (a === 'help') { if (!S.user) { S.mode = 'login'; return showLogin() } b.disabled = true; try { await revealContact('need', b.dataset.id); S.revealed.add(b.dataset.id); burst() } catch (err) { toast(reveal_err(err)) } await loadNeeds() }
   else if (a === 'delneed') { if (!confirm('Remove this request?')) return
     try { toast(await nd.delNeed(b.dataset.id) ? 'Request removed' : 'Not allowed'); loadNeeds() } catch (err) { toast('Could not remove it') } }
+  else if (a === 'lfkind') { S.lfk = b.dataset.v; paint(); loadLF() }
+  else if (a === 'lfpick') { S.lfPick = b.dataset.v; document.querySelectorAll('#l_kind button').forEach(x => x.classList.toggle('on', x === b)) }
+  else if (a === 'lfcontact') {
+    if (!S.user) { S.mode = 'login'; return showLogin() }
+    b.disabled = true
+    try { await revealContact('lost', b.dataset.id); S.revealed.add(b.dataset.id); burst() } catch (err) { toast(reveal_err(err)) }
+    loadLF() }
+  else if (a === 'lfdone') { try { toast(await lf.resolveLF(b.dataset.id) ? 'Marked as done. Thanks for closing the loop.' : 'Not allowed'); loadLF() } catch (err) { toast('Could not update it') } }
+  else if (a === 'lfdel') {
+    if (!confirm('Remove this post?')) return
+    try { toast(await lf.delLF(S.lf.find(d => d.id === b.dataset.id)) ? 'Removed' : 'Not allowed'); loadLF() } catch (err) { toast('Could not remove it') } }
+  else if (a === 'createlf') {
+    if (v('l_t').length < 3) return toast('Say what it is'); if (v('l_p').length < 2) return toast('Say where it happened'); if (v('l_n').length < 2) return toast('Enter your name'); if (!/^\d{10}$/.test(v('l_m'))) return toast('Enter a 10-digit mobile number')
+    b.disabled = true
+    try { await lf.addLF(S.user.id, { kind: S.lfPick, title: v('l_t'), place: v('l_p'), happened_on: v('l_d') || undefined, details: v('l_x') || null, by_name: v('l_n'), phone: v('l_m') }, $('#l_ph').files[0]); hide(); toast('Posted. Share it in your hostel group too.'); S.lfk = 'all'; loadLF() }
+    catch (err) { toast(/Limit/.test(err.message) ? 'Limit reached: 5 open posts. Close one first.' : 'Could not post. Try again.'); b.disabled = false }
+  }
   else if (a === 'createneed') {
     if (v('d_t').length < 3) return toast('Describe what you need'); if (v('d_n').length < 2) return toast('Enter your name'); if (!/^\d{10}$/.test(v('d_m'))) return toast('Enter a 10-digit mobile number')
     b.disabled = true
@@ -76,7 +97,8 @@ document.addEventListener('click', async e => {
   }
   else if (a === 'save') toggleSave(b.dataset.id)
   else if (a === 'sub') { S.sub = b.dataset.v; loadMe() }
-  else if (a === 'theme') toggleTheme()
+  else if (a === 'theme') { toggleTheme(); paint() }
+  else if (a === 'menu') { S.menu = !S.menu; paint(); return }
   else if (a === 'editprof') show(acct.profForm(S.profile || {}))
   else if (a === 'saveprof') {
     const ph = v('p_m'); if (v('p_n').length < 2) return toast('Enter your name'); if (ph && !/^\d{10}$/.test(ph)) return toast('Enter a 10-digit mobile number')
@@ -204,9 +226,11 @@ function add() {
 // Tab badalna: baaki sections chhupao, naya 3D flip ke saath dikhao, uska data laao
 function showTab() {
   SECTIONS.forEach(sec => { const el = $('#' + sec.id), on = sec.id === S.tab; el.hidden = !on; if (on) { el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter') } })
+  $('#shop').hidden = S.board !== 'shop'; $('#wanted').hidden = S.board !== 'wanted'
   paint(); scrollTo(0, 0); HOOKS[S.tab]?.load()
 }
 async function loadEvents() { try { S.events = await x.listEvents() } catch (e) { toast('Could not load events') } $('#evlist').innerHTML = x.eventCards(S.events, S) }
+async function loadLF() { try { S.lf = await lf.listLF(S.lfk) } catch (e) { toast('Could not load posts') } $('#lflist').innerHTML = lf.lfCards(S.lf, S) }
 async function loadNotes() { try { S.notes = await x.listNotes(S.nq) } catch (e) { toast('Could not load notes') } $('#nlist').innerHTML = x.noteCards(S.notes, S) }
 // Shared link (#item=...) se aaye to wahi item khol do
 async function openHash() {
