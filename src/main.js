@@ -41,6 +41,7 @@ const hide = () => {
   history.replaceState(null, '', location.pathname) 
 }
 
+// String conversion so number/string IDs both work
 const open = () => S.items.find(i => String(i.id) === String(S.openId)) || S.extra
 
 function paint() { 
@@ -125,7 +126,7 @@ document.addEventListener('click', async e => {
   if (!b) return
 
   const a = b.dataset.act
-  const v = id => $('#' + id).value.trim()
+  const v = id => $('#' + id)?.value?.trim() || ''
 
   if (a === 'more') {
     load(false)
@@ -349,7 +350,7 @@ document.addEventListener('click', async e => {
       loadMe() 
     } catch (err) { 
       toast('Could not remove it') 
-    }
+    } 
   } else if (a === 'opennotif') {
     try { 
       S.extra = S.items.find(i => String(i.id) === String(b.dataset.id)) || await getItem(b.dataset.id)
@@ -407,7 +408,7 @@ document.addEventListener('click', async e => {
       a === 'delev' ? loadEvents() : loadNotes() 
     } catch (err) { 
       toast('Could not remove it') 
-    }
+    } 
   }
   else if (a === 'interested') {
     const id = b.dataset.id
@@ -506,17 +507,40 @@ document.addEventListener('click', async e => {
       b.disabled = false 
     }
   } else if (a === 'create') {
-    const ph = [...$('#a_ph').files].slice(0, 4)
-    const dc = [...$('#a_dc').files].slice(0, 2)
+    const ph = [...($('#a_ph')?.files || [])].slice(0, 4)
+    const dc = [...($('#a_dc')?.files || [])].slice(0, 2)
     const ty = v('a_ty')
+    const title = v('a_t')
+    const name = v('a_n')
+    const phone = v('a_m')
 
-    if (v('a_t').length < 2) return toast('Enter an item name')
-    if (!ph.length) return toast('Add at least 1 photo')
-    if (v('a_n').length < 2) return toast('Enter your name')
-    if (!/^\d{10}$/.test(v('a_m'))) return toast('Enter a 10-digit mobile number')
+    // Validation alerts directly so they are impossible to miss
+    if (!title || title.length < 2) {
+      alert("Please enter item name (at least 2 letters)")
+      return
+    }
+    if (!ph.length) {
+      alert("Please select at least 1 photo")
+      return
+    }
+    if (!name || name.length < 2) {
+      alert("Please enter your name")
+      return
+    }
+    if (!/^\d{10}$/.test(phone)) {
+      alert("Please enter a valid 10-digit mobile number")
+      return
+    }
 
-    if (!S.user) {
-      toast('Please log in first!')
+    let uid = S.user?.id
+    if (!uid) {
+      const { data: { user } } = await supabase.auth.getUser()
+      uid = user?.id
+      if (user) S.user = user
+    }
+
+    if (!uid) {
+      alert("Please log in again.")
       S.mode = 'login'
       showLogin()
       return
@@ -524,18 +548,19 @@ document.addEventListener('click', async e => {
 
     b.disabled = true
     b.textContent = 'Publishing listing…'
+
     try {
       await createItem(
-        S.user.id, 
+        uid, 
         { 
-          title: v('a_t'), 
+          title: title, 
           cat: v('a_c'), 
           type: ty, 
           price: ty === 'free' ? 0 : +v('a_p'), 
           orig: +v('a_o') || 0, 
           cond: v('a_d') || 'Good', 
-          seller_name: v('a_n'), 
-          phone: v('a_m'), 
+          seller_name: name, 
+          phone: phone, 
           available_until: v('a_u') || null 
         }, 
         ph, 
@@ -543,7 +568,7 @@ document.addEventListener('click', async e => {
       )
       
       toast('Published successfully!')
-      show(ui.success(v('a_t')))
+      show(ui.success(title))
       burst()
       load(true)
     } catch (err) { 
@@ -720,7 +745,7 @@ async function loadMe() {
     }
   } catch (e) { 
     toast('Could not load your dashboard') 
-  }
+  } 
   $('#medash').innerHTML = acct.dash(S)
 }
 
