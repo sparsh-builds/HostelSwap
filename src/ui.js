@@ -2,7 +2,8 @@ import { imgUrl } from './items.js'
 import { SECTIONS } from './sections.js'
 import { supabase } from './supabase.js'
 const avatarSrc = p => supabase.storage.from('avatars').getPublicUrl(p).data.publicUrl
-export const EMOJI = { Cooler: '❄️', Books: '📚', Bedding: '🛏️', Kitchen: '☕', Electronics: '💡', Daily: '🪣' }
+// Category = DB check constraint (migration 008) + yahi list. Naya category: dono jagah add karo.
+export const EMOJI = { Cooler: '❄️', Books: '📚', Study: '🪑', Calculator: '🧮', Drafter: '📐', Lab: '🥼', Electronics: '💡', Bedding: '🛏️', Kitchen: '☕', Cycle: '🚲', Clothes: '👕', Daily: '🪣', Other: '📦' }
 export const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const pt = i => i.type === 'free' ? 'Free' : '₹' + i.price
 
