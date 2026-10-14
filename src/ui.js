@@ -1,14 +1,13 @@
 import { imgUrl } from './items.js'
 import { SECTIONS } from './sections.js'
 import { supabase } from './supabase.js'
-
 const avatarSrc = p => supabase.storage.from('avatars').getPublicUrl(p).data.publicUrl
-
-// Category list matching DB constraints
+// Category = DB check constraint (migration 008) + yahi list. Naya category: dono jagah add karo.
 export const EMOJI = { Cooler: '❄️', Books: '📚', Study: '🪑', Calculator: '🧮', Drafter: '📐', Lab: '🥼', Electronics: '💡', Bedding: '🛏️', Kitchen: '☕', Cycle: '🚲', Clothes: '👕', Daily: '🪣', Other: '📦' }
 export const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const pt = i => i.type === 'free' ? 'Free' : '₹' + i.price
 
+// Line icons (one set, inherits colour). Keyed by section id so a new section only needs an entry here.
 const svg = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
 export const ICONS = {
   home: svg('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'),
@@ -21,16 +20,11 @@ export const ICONS = {
   wanted: svg('<path d="M4 10v4h3l7 4V6L7 10z"/><path d="M17.5 9a4 4 0 0 1 0 6"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>')
 }
-
-const barItems = () => { 
-  const l = SECTIONS.filter(t => t.bar !== false)
-  l.splice(1, 0, { id: 'wanted', label: 'Wanted' })
-  return l 
-}
+// Items shown in the bottom bar and top links: sections with bar!==false, plus Wanted (a board inside Home) right after Home.
+const barItems = () => { const l = SECTIONS.filter(t => t.bar !== false); l.splice(1, 0, { id: 'wanted', label: 'Wanted' }); return l }
 const isOn = (t, S) => t.id === 'wanted' ? S.tab === 'home' && S.board === 'wanted' : t.id === 'home' ? S.tab === 'home' && S.board !== 'wanted' : S.tab === t.id
-
+// Top bar: section links (desktop), theme switch, and login or account menu.
 export const links = S => barItems().map(t => `<button class="${isOn(t, S) ? 'on' : ''}" data-act="tab" data-t="${t.id}">${t.label}</button>`).join('')
-
 export const nav = S => {
   const dark = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches)
   const theme = `<button class="ib" data-act="theme" aria-label="${dark ? 'Switch to light mode' : 'Switch to dark mode'}" title="${dark ? 'Light mode' : 'Dark mode'}">${dark ? ICONS.sun : ICONS.moon}</button>`
@@ -42,36 +36,27 @@ export const nav = S => {
     <button role="menuitem" data-act="tab" data-t="me">Your space${S.unread ? ` <b class="dot">${S.unread}</b>` : ''}</button><button role="menuitem" data-act="mine">${S.view === 'mine' ? 'Show all items' : 'My listings'}</button><button role="menuitem" data-act="logout" class="out">Log out</button></div></div>`
 }
 
-export const cards = (items = [], S = {}) => items.map(i => {
-  const photos = Array.isArray(i.photos) ? i.photos : []
-  const docs = Array.isArray(i.docs) ? i.docs : []
-  return `<button class="card" data-act="open" data-id="${i.id}">
-    <div class="pic"><span class="heart ${S.saved?.has(i.id) ? 'on' : ''}" data-act="save" data-id="${i.id}" role="button" aria-label="Save">♥</span>${photos[0] ? `<img src="${esc(imgUrl(photos[0]))}" alt="${esc(i.title)}" loading="lazy" decoding="async">` : `<span class="ph">${EMOJI[i.cat] || '📦'}</span>`}</div>
-    <div class="cb"><h3>${esc(i.title)}</h3><div class="meta">${esc(i.cat)} · ${ago(i.created_at)}${docs.length ? ' · bill attached' : ''}${leftTxt(i)}</div>
-    <div class="pl"><span class="ptag ${i.type === 'free' ? 'free' : ''}">${pt(i)}</span>${i.type === 'sell' && i.orig ? `<s>₹${i.orig}</s>` : ''}${off(i)}</div></div></button>`
-}).join('') || '<div class="empty" style="grid-column:1/-1">Nothing here yet.</div>'
+export const cards = (items, S = {}) => items.map(i => `<button class="card" data-act="open" data-id="${i.id}">
+  <div class="pic"><span class="heart ${S.saved?.has(i.id) ? 'on' : ''}" data-act="save" data-id="${i.id}" role="button" aria-label="Save">♥</span>${i.photos[0] ? `<img src="${esc(imgUrl(i.photos[0]))}" alt="${esc(i.title)}" loading="lazy" decoding="async">` : `<span class="ph">${EMOJI[i.cat]}</span>`}</div>
+  <div class="cb"><h3>${esc(i.title)}</h3><div class="meta">${esc(i.cat)} · ${ago(i.created_at)}${i.docs.length ? ' · bill attached' : ''}${leftTxt(i)}</div>
+  <div class="pl"><span class="ptag ${i.type === 'free' ? 'free' : ''}">${pt(i)}</span>${i.type === 'sell' && i.orig ? `<s>₹${i.orig}</s>` : ''}${off(i)}</div></div></button>`).join('')
+  || '<div class="empty" style="grid-column:1/-1">Nothing here yet.</div>'
 
-export function detail(i, S = {}, gal = 0) {
-  if (!i) return `<div class="empty">Item not found.</div>`
-  const photos = Array.isArray(i.photos) ? i.photos : []
-  const docs = Array.isArray(i.docs) ? i.docs : []
-  const all = [...photos, ...docs]
-  const cur = all[gal] || all[0]
-  const mine = S.user && String(i.owner_id) === String(S.user.id)
-
+export function detail(i, S, gal) {
+  const all = [...i.photos, ...i.docs], cur = all[gal], mine = S.user && i.owner_id === S.user.id
   return `<div class="row" style="justify-content:space-between"><h2>${esc(i.title)}</h2><button class="btn ghost sm" data-act="close" aria-label="Close">✕</button></div>
   <div class="pl"><span class="ptag ${i.type === 'free' ? 'free' : ''}">${pt(i)}</span>${i.type === 'sell' && i.orig ? `<s>was ₹${i.orig}</s>` : ''}</div>
-  <div class="meta">${esc(i.cat)} · ${esc(i.cond || 'Good')}</div>
+  <div class="meta">${esc(i.cat)} · ${esc(i.cond || '')}</div>
   ${i.available_until ? `<div class="left ${daysLeft(i) <= 3 ? 'urgent' : ''}">Seller leaves on ${new Date(i.available_until + 'T12:00:00').toLocaleDateString([], { day: 'numeric', month: 'short' })}. Buy before then.</div>` : ''}
-  ${cur ? `<img class="main-img" src="${esc(imgUrl(cur))}" alt="Item photo"><div class="thumbs">${all.map((u, k) => `<img src="${esc(imgUrl(u))}" class="${k === gal ? 'on' : ''}" data-act="gal" data-k="${k}" loading="lazy" alt="${k >= photos.length ? 'Bill' : 'Photo'} ${k + 1}">`).join('')}</div>` : ''}
-  ${docs.length ? `<div class="meta">The last ${docs.length} image(s) are the bill / proof.</div>` : ''}
+  ${cur ? `<img class="main-img" src="${esc(imgUrl(cur))}" alt="Item photo"><div class="thumbs">${all.map((u, k) => `<img src="${esc(imgUrl(u))}" class="${k === gal ? 'on' : ''}" data-act="gal" data-k="${k}" loading="lazy" alt="${k >= i.photos.length ? 'Bill' : 'Photo'} ${k + 1}">`).join('')}</div>` : ''}
+  ${i.docs.length ? `<div class="meta">The last ${i.docs.length} image(s) are the bill / proof.</div>` : ''}
   <div class="row" style="margin-top:10px"><button class="btn ghost sm ${S.saved?.has(i.id) ? 'on' : ''}" data-act="save" data-id="${i.id}">♥ Save</button><a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(i.title + ' - ' + pt(i) + ' on HostelSwap: ' + location.origin + '/#item=' + i.id)}">Share on WhatsApp</a></div>
-  ${mine ? '' : S.revealed?.has(i.id) && i.phone
+  ${mine ? '' : S.revealed.has(i.id) && i.phone
     ? `<div class="box reveal"><b>${esc(i.seller_name)}</b><div class="meta">${esc(i.phone)}</div>
        <div class="row" style="margin-top:8px"><a class="btn acc" href="tel:+91${esc(i.phone)}">Call</a>
        <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/91${esc(i.phone)}?text=${encodeURIComponent('Hi, I saw ' + i.title + ' on HostelSwap. Is it still available?')}">WhatsApp</a></div><div class="meta" style="margin-top:8px">Safety tip: meet in a public spot in the hostel and pay only after you see the item.</div></div>`
     : `<button class="btn acc interest" data-act="interested" data-id="${i.id}" style="width:100%;margin-top:14px">I'm interested</button>
-       <p class="meta" style="text-align:center">Listed by <b>${esc(i.seller_name)}</b>.${S.user ? 'Tap to get their contact.' : 'You will log in first, then come right back here.'}</p>`}
+       <p class="meta" style="text-align:center">Listed by <b>${esc(i.seller_name)}</b>. ${S.user ? 'Tap to get their contact.' : 'You will log in first, then come right back here.'}</p>`}
   ${mine ? `<div class="box"><b>This is your listing</b><div class="meta">Remove it once it is sold.</div><button class="btn bad" data-act="del" style="margin-top:6px">Mark sold / Remove</button></div>` : ''}`
 }
 
@@ -107,6 +92,7 @@ export const loginForm = S => {
 
 export const skeleton = () => '<div class="card sk"></div>'.repeat(8)
 
+// Password rules: Supabase ke rule se match karte hain. Ek hi jagah define, UI aur validation dono use karte hain.
 export const RULES = [
   ['len', 'At least 8 characters', p => p.length >= 8],
   ['up', 'One uppercase letter (A-Z)', p => /[A-Z]/.test(p)],
@@ -119,21 +105,18 @@ export const rulesHtml = () => `<p class="meta" style="margin:2px 0 6px">Your pa
 
 export const ago = d => { const m = (Date.now() - new Date(d)) / 6e4; return m < 60 ? Math.max(1, m | 0) + 'm ago' : m < 1440 ? (m / 60 | 0) + 'h ago' : (m / 1440 | 0) + 'd ago' }
 const off = i => i.type === 'sell' && i.orig > i.price ? `<span class="off">-${Math.round(100 - i.price * 100 / i.orig)}%</span>` : ''
-
+// Filter chips: ek tap mein type aur category (dobara tap = filter hatao)
 export const chips = S => [['all', 'Everything'], ['free', 'Free'], ['sell', 'For sale']].map(([v, t]) => `<button class="${S.type === v ? 'on' : ''}" data-act="type" data-v="${v}">${t}</button>`).join('')
   + '<span class="sep"></span>' + Object.keys(EMOJI).map(c => `<button class="${S.cat === c ? 'on' : ''}" data-act="cat" data-v="${c}">${c}</button>`).join('')
-
+// Bottom bar: phone par angoothe ke paas
 const tabBtn = (t, S) => `<button class="${isOn(t, S) ? 'on' : ''}" data-act="tab" data-t="${t.id}">${ICONS[t.id] || ''}<span>${t.short || t.label}</span></button>`
-export const tabs = S => { 
-  const l = barItems(), h = l.length >> 1
-  return l.slice(0, h).map(t => tabBtn(t, S)).join('') + `<button class="plus" data-act="add" aria-label="Post something">${ICONS.plus}</button>` + l.slice(h).map(t => tabBtn(t, S)).join('') 
-}
-
+export const tabs = S => { const l = barItems(), h = l.length >> 1
+  return l.slice(0, h).map(t => tabBtn(t, S)).join('') + `<button class="plus" data-act="add" aria-label="Post something">${ICONS.plus}</button>` + l.slice(h).map(t => tabBtn(t, S)).join('') }
 export const me = S => `<div class="row" style="justify-content:space-between"><h2>Your account</h2><button class="btn ghost sm" data-act="close">✕</button></div>
   <p class="meta">${esc(S.user.email)}${S.admin ? ' · admin' : ''}</p><div class="row"><button class="btn acc" data-act="mine">${S.view === 'mine' ? 'Show all items' : 'My listings'}</button><button class="btn ghost" data-act="logout">Log out</button></div>`
-
 export const success = t => `<h2>Your listing is live</h2><p class="meta">Share it in your hostel group so it sells faster.</p><div class="row" style="margin-top:12px">
   <a class="btn acc" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('I just listed ' + t + ' on HostelSwap: ' + location.origin)}">Share on WhatsApp</a><button class="btn ghost" data-act="close">Done</button></div>`
 
+// Timeline: seller ki last date tak kitne din bache
 export const daysLeft = i => i.available_until ? Math.ceil((new Date(i.available_until + 'T23:59:59') - Date.now()) / 864e5) : null
 const leftTxt = i => { const d = daysLeft(i); return d === null ? '' : d <= 1 ? ' · last day' : ` · ${d}d left` }
