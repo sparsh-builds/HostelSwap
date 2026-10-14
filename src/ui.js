@@ -70,7 +70,7 @@ export const form = (p = {}) => `<div class="row" style="justify-content:space-b
   <label>Item photos (1 to 4)<input class="f" id="a_ph" type="file" accept="image/*" multiple></label><div class="prev" id="prev"></div>
   <label>Bill / proof (max 2, optional)<input class="f" id="a_dc" type="file" accept="image/*" multiple></label>
   <div class="row"><label style="flex:2">Your name (+ block)<input class="f" id="a_n" maxlength="40" value="${esc(p.name ? p.name + (p.block ? ', ' + p.block : '') : '')}"></label>
-  <label style="flex:1">Mobile (10 digits)<input class="f" id="a_m" inputmode="numeric" maxlength="10" value="${esc(p.phone || '')}"></label></div>
+  <label style="flex:1">Mobile<input class="f" id="a_m" inputmode="numeric" maxlength="10" value="${esc(p.phone || '')}"></label></div>
   <button class="btn acc" id="go" data-act="create" style="width:100%">Publish listing</button>`
 
 export const loginForm = S => {

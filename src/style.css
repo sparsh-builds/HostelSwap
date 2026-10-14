@@ -203,3 +203,12 @@ section.enter{animation:flip .55s cubic-bezier(.2,.8,.2,1) both;transform-origin
 
 #tabs button span{white-space:nowrap}
 #toast{width:max-content;max-width:calc(100vw - 32px);text-align:center}
+
+/* Mobile polish: popups cover the top bar, close button stays top right, form rows line up */
+#modal{z-index:20}
+.sheet>.row:first-child{flex-wrap:nowrap;align-items:flex-start}
+.sheet>.row:first-child h2{min-width:0;overflow-wrap:anywhere}
+.sheet>.row:first-child .btn{flex:none}
+.sheet .row{align-items:flex-end}
+.sheet .row>label{min-width:0}
+#l_kind{flex-wrap:wrap;overflow:visible}
