@@ -41,22 +41,21 @@ const hide = () => {
   history.replaceState(null, '', location.pathname) 
 }
 
-// String conversion so number/string IDs both work
 const open = () => S.items.find(i => String(i.id) === String(S.openId)) || S.extra
 
 function paint() { 
-  $('#lfchips').innerHTML = lf.lfChips(S)
-  $('#nav').innerHTML = ui.nav(S)
-  $('#links').innerHTML = ui.links(S)
-  $('#chips').innerHTML = ui.chips(S)
-  $('#mode').innerHTML = nd.modeChips(S)
-  $('#tabs').innerHTML = ui.tabs(S)
-  $('#list').innerHTML = S.busy && !S.items.length ? ui.skeleton() : ui.cards(S.items, S)
-  $('#more').hidden = !S.more
+  if ($('#lfchips')) $('#lfchips').innerHTML = lf.lfChips(S)
+  if ($('#nav')) $('#nav').innerHTML = ui.nav(S)
+  if ($('#links')) $('#links').innerHTML = ui.links(S)
+  if ($('#chips')) $('#chips').innerHTML = ui.chips(S)
+  if ($('#mode')) $('#mode').innerHTML = nd.modeChips(S)
+  if ($('#tabs')) $('#tabs').innerHTML = ui.tabs(S)
+  if ($('#list')) $('#list').innerHTML = S.busy && !S.items.length ? ui.skeleton() : ui.cards(S.items, S)
+  if ($('#more')) $('#more').hidden = !S.more
 
   const w = S.board === 'wanted'
-  $('#heroT').innerHTML = w ? 'Need something?<br>Just ask.' : 'Leaving the hostel?<br>Pass it on.'
-  $('#heroP').textContent = w ? 'A calculator for exam day, a blazer for an interview. Post what you need and someone nearby can lend it.' : 'List your cooler, books or mattress with photos and a bill. Remove it once it is sold.' 
+  if ($('#heroT')) $('#heroT').innerHTML = w ? 'Need something?<br>Just ask.' : 'Leaving the hostel?<br>Pass it on.'
+  if ($('#heroP')) $('#heroP').textContent = w ? 'A calculator for exam day, a blazer for an interview. Post what you need and someone nearby can lend it.' : 'List your cooler, books or mattress with photos and a bill. Remove it once it is sold.' 
 }
 
 const HOOKS = {
@@ -96,11 +95,12 @@ const debounce = (fn, ms) => {
   } 
 }
 
-$('#q').addEventListener('input', debounce(e => { S.q = e.target.value.trim(); load(true) }, 300))
-$('#nq').addEventListener('input', debounce(e => { S.nq = e.target.value.trim(); loadNotes() }, 300))
+if ($('#q')) $('#q').addEventListener('input', debounce(e => { S.q = e.target.value.trim(); load(true) }, 300))
+if ($('#nq')) $('#nq').addEventListener('input', debounce(e => { S.nq = e.target.value.trim(); loadNotes() }, 300))
+
 document.addEventListener('change', e => { 
   if (e.target.id === 'a_ph') {
-    $('#prev').innerHTML = [...e.target.files].slice(0, 4).map(f => `<img src="${URL.createObjectURL(f)}" alt="">`).join('') 
+    if ($('#prev')) $('#prev').innerHTML = [...e.target.files].slice(0, 4).map(f => `<img src="${URL.createObjectURL(f)}" alt="">`).join('') 
   }
 })
 
@@ -190,13 +190,13 @@ document.addEventListener('click', async e => {
     showTab() 
   }
   else if (a === 'tpl') { 
-    $('#d_t').value = b.dataset.t
-    $('#d_k').value = 'borrow' 
+    if ($('#d_t')) $('#d_t').value = b.dataset.t
+    if ($('#d_k')) $('#d_k').value = 'borrow' 
   }
   else if (a === 'board') { 
     S.board = b.dataset.v
-    $('#shop').hidden = S.board !== 'shop'
-    $('#wanted').hidden = S.board !== 'wanted'
+    if ($('#shop')) $('#shop').hidden = S.board !== 'shop'
+    if ($('#wanted')) $('#wanted').hidden = S.board !== 'wanted'
     paint()
     if (S.board === 'wanted') loadNeeds() 
   }
@@ -244,7 +244,7 @@ document.addEventListener('click', async e => {
   }
   else if (a === 'lfdone') { 
     try { 
-      toast(await lf.resolveLF(b.dataset.id) ? 'Marked as done. Thanks for closing the loop.' : 'Not allowed')
+      toast(await lf.resolveLF(b.dataset.id) ? 'Marked as done.' : 'Not allowed')
       loadLF() 
     } catch (err) { 
       toast('Could not update it') 
@@ -253,7 +253,7 @@ document.addEventListener('click', async e => {
   else if (a === 'lfdel') {
     if (!confirm('Remove this post?')) return
     try { 
-      toast(await lf.delLF(S.lf.find(d => d.id === b.dataset.id)) ? 'Removed' : 'Not allowed')
+      toast(await lf.delLF(S.lf.find(d => String(d.id) === String(b.dataset.id))) ? 'Removed' : 'Not allowed')
       loadLF() 
     } catch (err) { 
       toast('Could not remove it') 
@@ -272,7 +272,7 @@ document.addEventListener('click', async e => {
       S.lfk = 'all'
       loadLF() 
     } catch (err) { 
-      toast(/Limit/.test(err.message) ? 'Limit reached: 5 open posts. Close one first.' : whyFail(err))
+      toast(/Limit/.test(err.message) ? 'Limit reached: 5 open posts.' : whyFail(err))
       b.disabled = false; b.textContent = 'Post' 
     }
   }
@@ -514,7 +514,6 @@ document.addEventListener('click', async e => {
     const name = v('a_n')
     const phone = v('a_m')
 
-    // Validation alerts directly so they are impossible to miss
     if (!title || title.length < 2) {
       alert("Please enter item name (at least 2 letters)")
       return
@@ -604,7 +603,6 @@ const whyFail = (e, what = 'post') => {
   if (/row-level security|violates|not allowed|403|unauthorized|jwt/i.test(m)) return 'Not allowed. Log out, log in again and retry.'
   if (/payload too large|too large|413/i.test(m)) return 'Photo is too large. Pick a smaller one.'
   if (/failed to fetch|networkerror|load failed|timeout|network/i.test(m)) return 'Network problem. Check your internet and retry.'
-  if (/randomUUID|is not a function|undefined/i.test(m)) return 'Your browser is too old. Open the site in latest Chrome.'
   return `Could not ${what}. (${m.slice(0, 60) || 'unknown error'})`
 }
 
@@ -656,6 +654,7 @@ function add() {
 function showTab() {
   SECTIONS.forEach(sec => { 
     const el = $('#' + sec.id)
+    if (!el) return
     const on = sec.id === S.tab
     el.hidden = !on
     if (on) { 
@@ -664,8 +663,8 @@ function showTab() {
       el.classList.add('enter') 
     } 
   })
-  $('#shop').hidden = S.board !== 'shop'
-  $('#wanted').hidden = S.board !== 'wanted'
+  if ($('#shop')) $('#shop').hidden = S.board !== 'shop'
+  if ($('#wanted')) $('#wanted').hidden = S.board !== 'wanted'
   paint()
   scrollTo(0, 0)
   HOOKS[S.tab]?.load()
@@ -677,7 +676,7 @@ async function loadEvents() {
   } catch (e) { 
     toast('Could not load events') 
   } 
-  $('#evlist').innerHTML = x.eventCards(S.events, S) 
+  if ($('#evlist')) $('#evlist').innerHTML = x.eventCards(S.events, S) 
 }
 
 async function loadLF() { 
@@ -686,7 +685,7 @@ async function loadLF() {
   } catch (e) { 
     toast('Could not load posts') 
   } 
-  $('#lflist').innerHTML = lf.lfCards(S.lf, S) 
+  if ($('#lflist')) $('#lflist').innerHTML = lf.lfCards(S.lf, S) 
 }
 
 async function loadNotes() { 
@@ -695,7 +694,7 @@ async function loadNotes() {
   } catch (e) { 
     toast('Could not load notes') 
   } 
-  $('#nlist').innerHTML = x.noteCards(S.notes, S) 
+  if ($('#nlist')) $('#nlist').innerHTML = x.noteCards(S.notes, S) 
 }
 
 async function openHash() {
@@ -740,13 +739,13 @@ async function loadMe() {
       if (S.unread) { 
         await acct.markRead()
         S.unread = 0
-        $('#tabs').innerHTML = ui.tabs(S) 
+        if ($('#tabs')) $('#tabs').innerHTML = ui.tabs(S) 
       } 
     }
   } catch (e) { 
     toast('Could not load your dashboard') 
   } 
-  $('#medash').innerHTML = acct.dash(S)
+  if ($('#medash')) $('#medash').innerHTML = acct.dash(S)
 }
 
 async function toggleSave(id) {
@@ -780,7 +779,7 @@ setInterval(async () => {
   if (!S.user || document.hidden) return
   try { 
     S.unread = await acct.unreadCount()
-    $('#tabs').innerHTML = ui.tabs(S) 
+    if ($('#tabs')) $('#tabs').innerHTML = ui.tabs(S) 
   } catch (e) {} 
 }, 60000)
 
@@ -790,7 +789,7 @@ async function loadNeeds() {
   } catch (e) { 
     toast('Could not load requests') 
   } 
-  $('#wlist').innerHTML = nd.needCards(S.needs, S) 
+  if ($('#wlist')) $('#wlist').innerHTML = nd.needCards(S.needs, S) 
 }
 
 document.addEventListener('pointermove', e => {
