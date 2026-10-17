@@ -1,6 +1,6 @@
 import { supabase } from './supabase.js'
 import { PUB, imgUrl, compress, uuid } from './items.js'
-import { esc, ago, cards, EMOJI, hostelOptions } from './ui.js'
+import { esc, ago, cards, EMOJI, hostelOptions, userName } from './ui.js'
 import { hostelName } from './config.js'
 import { chatRows } from './chat.js'
 
@@ -34,11 +34,11 @@ const alertRows = S => S.notifs.map(n => `<button class="notif ${n.read ? '' : '
   || empty('No alerts yet. Save an item and we will tell you when its price drops.')
 export const dash = S => {
   if (!S.user) return `<div class="hero"><h1>Your space</h1><p>Log in to save items, get price-drop alerts and manage your ads.</p></div><button class="btn acc" data-act="login">Log in or sign up</button>`
-  const p = S.profile || {}, name = p.name || S.user.email.split('@')[0]
+  const p = S.profile || {}, name = userName(S)
   const subs = [['ads', 'My ads'], ['chats', 'Chats'], ['saved', 'Saved'], ['alerts', 'Alerts']].map(([k, t]) => `<button class="${S.sub === k ? 'on' : ''}" data-act="sub" data-v="${k}">${t}${k === 'alerts' && S.unread ? `<b class="dot">${S.unread}</b>` : ''}${k === 'chats' && S.chatUnread ? `<b class="dot">${S.chatUnread}</b>` : ''}</button>`).join('')
   const body = S.sub === 'ads' ? adRows(S) : S.sub === 'chats' ? chatRows(S) : S.sub === 'saved' ? (S.savedItems.length ? `<div class="grid">${cards(S.savedItems, S)}</div>` : empty('Nothing saved yet. Tap the ♥ on any item.')) : alertRows(S)
   return `<div class="prof"><div class="avatar">${p.avatar ? `<img src="${esc(avatarUrl(p.avatar))}" alt="">` : esc(name[0].toUpperCase())}</div>
-    <div class="pi"><h2>${esc(name)}</h2><div class="meta">${esc([hostelName(p.hostel), p.block].filter(Boolean).join(' · ') || 'Add your hostel')} · ${esc(S.user.email)}${S.admin ? ' · admin' : ''}</div></div><button class="btn ghost sm" data-act="editprof">Edit</button></div>
+    <div class="pi"><h2>${esc(name)}</h2><div class="meta">${esc([hostelName(p.hostel), p.block].filter(Boolean).join(' · ') || 'Add your hostel')} · ${esc(S.user.email || 'Guest')}${S.admin ? ' · admin' : ''}</div></div><button class="btn ghost sm" data-act="editprof">Edit</button></div>
     <div class="subs">${subs}</div>${body}`
 }
 export const profForm = p => `<div class="row" style="justify-content:space-between"><h2>Edit profile</h2><button class="btn ghost sm" data-act="close">✕</button></div>

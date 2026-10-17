@@ -6,4 +6,6 @@ export const signUp = async (email, password, captchaToken) => ok(await supabase
 export const verifyCode = async (email, token, type) => ok(await supabase.auth.verifyOtp({ email, token, type }))   // type: 'signup' ya 'recovery'
 export const forgot = async (email, captchaToken) => ok(await supabase.auth.resetPasswordForEmail(email, { captchaToken }))
 export const setPassword = async password => ok(await supabase.auth.updateUser({ password }))
+// Guest = anonymous account (no email). Used only for Lost & Found; the database fences it in (migration 011).
+export const guest = async captchaToken => { const { data, error } = await supabase.auth.signInAnonymously({ options: { captchaToken } }); if (error) throw error; return data.user }
 export const logout = () => supabase.auth.signOut()

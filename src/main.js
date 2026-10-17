@@ -3,7 +3,7 @@ import { supabase } from './supabase.js'
 import * as ui from './ui.js'
 import { listItems, createItem, deleteItem, getItem, phones, PAGE } from './items.js'
 import { captchaOn, captchaToken, mountCaptcha, resetCaptcha } from './captcha.js'
-import { signIn, signUp, verifyCode, forgot, setPassword, logout } from './auth.js'
+import { signIn, signUp, verifyCode, forgot, setPassword, logout, guest } from './auth.js'
 import * as x from './extras.js'
 import * as acct from './account.js'
 import * as nd from './needs.js'
@@ -15,7 +15,7 @@ import { SECTIONS } from './sections.js'
 import { mountCubes } from './cube.js'
 
 const $ = s => document.querySelector(s)
-const showLogin = () => { show(ui.loginForm(S)); if (['login', 'signup', 'forgot'].includes(S.mode)) mountCaptcha() }
+const showLogin = () => { show(ui.loginForm(S)); if (['login', 'signup', 'forgot', 'guest'].includes(S.mode)) mountCaptcha() }
 // STATE: poore app ka data ek jagah. Badlo, phir load()/paint() chalao.
 const S = { user: null, items: [], cursor: null, more: false, busy: false, view: 'all', q: '', type: 'all', openId: null, gal: 0, mode: 'login', vtype: 'signup', mail: '', pending: null, extra: null, revealed: new Set(), tab: 'home', menu: false, lf: [], lfk: 'all', lfPick: 'lost', cat: 'all', events: [], notes: [], nq: '', admin: false, saved: new Set(), profile: null, unread: 0, sub: 'ads', board: 'shop', needs: [], myItems: [], savedItems: [], notifs: [], hostel: '', chats: [], chatUnread: 0, pendChat: null, info: 'menu', ih: '', ic: null, times: [], mfDirty: false, iday: new Date().getDay(), mrows: [], crows: [] }
 
@@ -81,7 +81,7 @@ document.addEventListener('click', async e => {
   else if (a === 'close') { S.pending = null; S.pendChat = null; hide() }
   else if (a === 'login') { S.mode = 'login'; showLogin() }
   else if (a === 'add') add()
-  else if (a === 'logout') { await logout(); S.revealed.clear(); phones.clear(); S.menu = false; hide(); toast('Logged out') }
+  else if (a === 'logout') { if (isGuest() && !confirm('Log out of this guest account? A guest account cannot be logged back in, so you would lose your Lost & Found posts and chats.')) return; await logout(); S.revealed.clear(); phones.clear(); S.menu = false; hide(); toast('Logged out') }
   else if (a === 'mine') { S.view = S.view === 'mine' ? 'all' : 'mine'; S.tab = 'home'; S.board = 'shop'; hide(); showTab(); load(true) }
   else if (a === 'open') { S.openId = b.dataset.id; S.gal = 0; show(ui.detail(open(), S, 0)); history.replaceState(null, '', '#item=' + S.openId) }
   else if (a === 'tab') { const t = b.dataset.t; if (t === 'wanted') { S.tab = 'home'; S.board = 'wanted' } else { S.tab = t; if (t === 'home') S.board = 'shop' } showTab() }
@@ -89,11 +89,11 @@ document.addEventListener('click', async e => {
   else if (a === 'board') { S.board = b.dataset.v; $('#shop').hidden = S.board !== 'shop'; $('#wanted').hidden = S.board !== 'wanted'; paint(); if (S.board === 'wanted') loadNeeds() }
   else if (a === 'delneed') { if (!confirm('Remove this request?')) return
     try { toast(await nd.delNeed(b.dataset.id) ? 'Request removed' : 'Not allowed'); loadNeeds() } catch (err) { toast('Could not remove it') } }
-  else if (a === 'chat') {
-    if (!S.user) { S.pendChat = { k: b.dataset.k, id: b.dataset.id }; S.mode = 'login'; return showLogin() }
-    b.disabled = true
-    try { await openThread(await chat.getChat(await chat.startChat(b.dataset.k, b.dataset.id))) } catch (err) { toast(chat.startErr(err)) }
-    b.disabled = false }
+  else if (a === 'chat') { const k = b.dataset.k, id = b.dataset.id
+    if (!S.user) { if (k === 'lost') return withGuest(() => startThread(k, id)); S.pendChat = { k, id }; S.mode = 'login'; return showLogin() }
+    if (isGuest() && k !== 'lost') return needAccount()
+    await startThread(k, id, b) }
+  else if (a === 'guest') { if (captchaOn && !captchaToken()) return toast('Please complete the bot check first'); b.disabled = true; await startGuest(b) }
   else if (a === 'openchat') { const c = S.chats.find(x => x.id === b.dataset.id); if (c) openThread(c) }
   else if (a === 'send') {
     const t = $('#cm')?.value.trim(); if (!t || !chat.T.c) return; b.disabled = true
@@ -309,8 +309,27 @@ function paintInfo() { $('#imode').innerHTML = info.modeChips(S); $('#ibody').in
 
 // "+" button: login chahiye, phir current section ka apna form (HOOKS.add)
 function add() {
-  if (!S.user) { S.mode = 'login'; return showLogin() }
+  if (!S.user) { if (S.tab === 'lost') return withGuest(() => HOOKS.lost.add()); S.mode = 'login'; return showLogin() }
+  if (isGuest() && S.tab !== 'lost') return needAccount()
   HOOKS[S.tab].add()
+}
+// Lost & Found works without sign up: a guest (anonymous) account is created on the spot. Everything else needs a real account.
+const isGuest = () => !!S.user?.is_anonymous
+const needAccount = () => { toast('Create an account to do this. Guests can only use Lost & Found.'); S.mode = 'signup'; showLogin() }
+async function withGuest(next) {
+  if (S.user) return next()
+  S.afterGuest = next
+  if (captchaOn) { S.mode = 'guest'; return showLogin() }   // shows the bot check first
+  await startGuest()
+}
+async function startGuest(btn) {
+  try { S.user = await guest(captchaToken()); resetCaptcha(); hide(); const next = S.afterGuest; S.afterGuest = null; await next?.() }
+  catch (err) { console.error(err); toast('Guest sign-in is not available right now. Please log in.'); resetCaptcha(); S.afterGuest = null; if (btn) btn.disabled = false }
+}
+async function startThread(k, id, b) {
+  if (b) b.disabled = true
+  try { await openThread(await chat.getChat(await chat.startChat(k, id))) } catch (err) { toast(chat.startErr(err)) }
+  if (b) b.disabled = false
 }
 // Tab badalna: baaki sections chhupao, naya 3D flip ke saath dikhao, uska data laao
 function showTab() {
@@ -344,6 +363,7 @@ async function loadMe() {
 }
 async function toggleSave(id) {
   if (!S.user) { S.mode = 'login'; return showLogin() }
+  if (isGuest()) return needAccount()
   const on = !S.saved.has(id); on ? S.saved.add(id) : S.saved.delete(id)
   document.querySelectorAll(`[data-act="save"][data-id="${id}"]`).forEach(el => el.classList.toggle('on', on))   // turant dikhao, server baad mein
   try { await acct.setSaved(S.user.id, id, on); if (S.tab === 'me') loadMe() }

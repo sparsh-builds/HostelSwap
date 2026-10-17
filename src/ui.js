@@ -25,6 +25,7 @@ export const ICONS = {
   phone: svg('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>'),
   chat: svg('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>')
 }
+export const userName = (S, p = S.profile || {}) => p.name || (S.user.email ? S.user.email.split('@')[0] : 'Guest')
 const unreadAll = S => (S.unread || 0) + (S.chatUnread || 0)
 // Items shown in the bottom bar and top links: every section with bar!==false (Wanted is a board inside Home, not a tab).
 const barItems = () => SECTIONS.filter(t => t.bar !== false)
@@ -36,10 +37,10 @@ export const nav = S => {
   const theme = `<button class="ib" data-act="theme" aria-label="${dark ? 'Switch to light mode' : 'Switch to dark mode'}" title="${dark ? 'Light mode' : 'Dark mode'}">${dark ? ICONS.sun : ICONS.moon}</button>`
   const post = `<button class="btn acc sm postbtn" data-act="add">${ICONS.plus}<span>Post</span></button>`
   if (!S.user) return `${theme}${post}<button class="btn sm" data-act="login">Log in</button>`
-  const p = S.profile || {}, name = p.name || S.user.email.split('@')[0]
+  const p = S.profile || {}, name = userName(S), guest = !!S.user.is_anonymous
   return `${theme}${post}<div class="acct"><button class="avatar sm" data-act="menu" aria-haspopup="menu" aria-expanded="${!!S.menu}" aria-label="Account menu">${p.avatar ? `<img src="${esc(avatarSrc(p.avatar))}" alt="">` : esc(name[0].toUpperCase())}${unreadAll(S) ? `<b class="dot">${unreadAll(S)}</b>` : ''}</button>
-    <div class="menu" role="menu" ${S.menu ? '' : 'hidden'}><div class="mh"><b>${esc(name)}</b><div class="meta">${esc(S.user.email)}${S.admin ? ' (admin)' : ''}</div></div>
-    <button role="menuitem" data-act="inbox">Messages${S.chatUnread ? ` <b class="dot">${S.chatUnread}</b>` : ''}</button><button role="menuitem" data-act="tab" data-t="me">Your space${S.unread ? ` <b class="dot">${S.unread}</b>` : ''}</button><button role="menuitem" data-act="mine">${S.view === 'mine' ? 'Show all items' : 'My listings'}</button><button role="menuitem" data-act="logout" class="out">Log out</button></div></div>`
+    <div class="menu" role="menu" ${S.menu ? '' : 'hidden'}><div class="mh"><b>${esc(name)}</b><div class="meta">${guest ? 'Guest account, kept in this browser only' : esc(S.user.email) + (S.admin ? ' (admin)' : '')}</div></div>
+    <button role="menuitem" data-act="inbox">Messages${S.chatUnread ? ` <b class="dot">${S.chatUnread}</b>` : ''}</button>${guest ? '<button role="menuitem" data-act="login">Log in or create account</button>' : `<button role="menuitem" data-act="tab" data-t="me">Your space${S.unread ? ` <b class="dot">${S.unread}</b>` : ''}</button><button role="menuitem" data-act="mine">${S.view === 'mine' ? 'Show all items' : 'My listings'}</button>`}<button role="menuitem" data-act="logout" class="out">Log out</button></div></div>`
 }
 
 export const cards = (items, S = {}) => items.map(i => `<button class="card" data-act="open" data-id="${i.id}">
@@ -77,7 +78,7 @@ export const form = (p = {}) => `<div class="row" style="justify-content:space-b
   <button class="btn acc" id="go" data-act="create" style="width:100%">Publish listing</button>`
 
 export const loginForm = S => {
-  const title = { login: 'Login', signup: 'Create account', verify: 'Enter code', forgot: 'Reset password', reset: 'New password' }[S.mode]
+  const title = { login: 'Login', signup: 'Create account', verify: 'Enter code', forgot: 'Reset password', reset: 'New password', guest: 'Quick check' }[S.mode]
   const em = `<input class="f" id="em" type="email" placeholder="tum@college.edu" autocomplete="email" value="${esc(S.mail)}">`
   const pw = a => `<input class="f" id="pw" type="password" placeholder="Password" autocomplete="${a}" minlength="8">`
   const full = (act, txt) => `<button class="btn acc" data-act="${act}" style="width:100%">${txt}</button>`
@@ -87,7 +88,8 @@ export const loginForm = S => {
     signup: `${em}${pw('new-password')}${rulesHtml()}<p class="meta">We will email you a one-time code. After that, just log in with your password.</p><div id="cap"></div>${full('signup', 'Create account')}<div style="margin-top:8px">${link('login', 'Already have an account? Log in')}</div>`,
     verify: `<p class="meta">We sent a code to ${esc(S.mail)}.</p><input class="f" id="cd" inputmode="numeric" maxlength="8" placeholder="Code" autocomplete="one-time-code">${full('verify', 'Confirm')}`,
     forgot: `<p class="meta">Enter your email and we will send you a code.</p>${em}<div id="cap"></div>${full('forgot', 'Send code')}<div style="margin-top:8px">${link('login', 'Back to log in')}</div>`,
-    reset: `${pw('new-password')}${rulesHtml()}${full('setpw', 'Save password')}`
+    reset: `${pw('new-password')}${rulesHtml()}${full('setpw', 'Save password')}`,
+    guest: `<p class="meta">No sign up needed for Lost &amp; Found. Confirm you are not a bot and carry on.</p><div id="cap"></div>${full('guest', 'Continue')}<div style="margin-top:8px">${link('login', 'I already have an account')}</div>`
   }[S.mode]
   return `<div class="row" style="justify-content:space-between"><h2>${title}</h2><button class="btn ghost sm" data-act="close">✕</button></div>${(S.pending || S.pendChat) && ['login', 'signup'].includes(S.mode) ? '<p class="meta">Log in to continue. You will come right back here.</p>' : ''}${body}`
 }
@@ -115,7 +117,7 @@ const tabBtn = (t, S) => `<button class="${isOn(t, S) ? 'on' : ''}" data-act="ta
 export const tabs = S => { const l = barItems(), h = l.length >> 1
   return l.slice(0, h).map(t => tabBtn(t, S)).join('') + `<button class="plus" data-act="add" aria-label="Post something">${ICONS.plus}</button>` + l.slice(h).map(t => tabBtn(t, S)).join('') }
 export const me = S => `<div class="row" style="justify-content:space-between"><h2>Your account</h2><button class="btn ghost sm" data-act="close">✕</button></div>
-  <p class="meta">${esc(S.user.email)}${S.admin ? ' · admin' : ''}</p><div class="row"><button class="btn acc" data-act="mine">${S.view === 'mine' ? 'Show all items' : 'My listings'}</button><button class="btn ghost" data-act="logout">Log out</button></div>`
+  <p class="meta">${S.user.is_anonymous ? 'Guest account' : esc(S.user.email) + (S.admin ? ' · admin' : '')}</p><div class="row"><button class="btn acc" data-act="mine">${S.view === 'mine' ? 'Show all items' : 'My listings'}</button><button class="btn ghost" data-act="logout">Log out</button></div>`
 export const success = t => `<h2>Your listing is live</h2><p class="meta">Share it in your hostel group so it sells faster.</p><div class="row" style="margin-top:12px">
   <a class="btn acc" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('I just listed ' + t + ' on HostelSwap: ' + location.origin)}">Share on WhatsApp</a><button class="btn ghost" data-act="close">Done</button></div>`
 
