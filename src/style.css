@@ -238,3 +238,6 @@ section.enter{animation:flip .55s cubic-bezier(.2,.8,.2,1) both;transform-origin
 .tools{display:flex;gap:18px;justify-content:center;margin-top:10px}.tools button{background:none;border:0;color:var(--mute);font-size:13px;text-decoration:underline}
 .chatrow .cl{margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cta{flex-wrap:nowrap}.cta .btn{white-space:nowrap}
+
+/* Toasts must sit above the popup (modal is z-index 20), or errors inside forms are invisible */
+#toast{z-index:9999}

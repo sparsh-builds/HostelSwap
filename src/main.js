@@ -139,7 +139,7 @@ document.addEventListener('click', async e => {
     if (v('l_t').length < 3) return toast('Say what it is'); if (v('l_p').length < 2) return toast('Say where it happened'); if (v('l_n').length < 2) return toast('Enter your name')
     const rc = ui.readContact(v, 'l'); if (rc.err) return toast(rc.err)
     b.disabled = true
-    try { await lf.addLF(S.user.id, { kind: S.lfPick, title: v('l_t'), place: v('l_p'), happened_on: v('l_d') || undefined, details: v('l_x') || null, by_name: v('l_n'), ...rc }, $('#l_ph').files[0]); hide(); toast('Posted. Share it in your hostel group too.'); S.lfk = 'all'; loadLF() }
+    try { await lf.addLF(await myId(), { kind: S.lfPick, title: v('l_t'), place: v('l_p'), happened_on: v('l_d') || undefined, details: v('l_x') || null, by_name: v('l_n'), ...rc }, $('#l_ph').files[0]); hide(); toast('Posted. Share it in your hostel group too.'); S.lfk = 'all'; loadLF() }
     catch (err) { toast(/Limit/.test(err.message) ? 'Limit reached: 5 open posts. Close one first.' : whyFail(err)); b.disabled = false }
   }
   else if (a === 'createneed') {
@@ -183,7 +183,7 @@ document.addEventListener('click', async e => {
     if (!f || f.type !== 'application/pdf') return toast('Choose a PDF file')
     if (f.size > 5 * 1048576) return toast('PDF must be under 5 MB')
     b.disabled = true; b.textContent = 'Uploading…'
-    try { await x.addNote(S.user.id, { title: v('n_t'), subject: v('n_s'), sem: +v('n_m'), by_name: v('n_n') }, f); hide(); toast('Notes shared'); loadNotes() }
+    try { await x.addNote(await myId(), { title: v('n_t'), subject: v('n_s'), sem: +v('n_m'), by_name: v('n_n') }, f); hide(); toast('Notes shared'); loadNotes() }
     catch (err) { toast(whyFail(err, 'upload')); b.disabled = false; b.textContent = 'Share notes' }
   } else if (a === 'delev' || a === 'delnote') {
     if (!confirm('Delete this permanently?')) return
@@ -233,7 +233,7 @@ document.addEventListener('click', async e => {
     const rc = ui.readContact(v, 'a'); if (rc.err) return toast(rc.err)
     b.disabled = true; b.textContent = 'Uploading…'
     try {
-      await createItem(S.user.id, { title: v('a_t'), cat: v('a_c'), type: ty, price: ty === 'free' ? 0 : +v('a_p'), orig: +v('a_o') || 0, cond: v('a_d') || 'Good', seller_name: v('a_n'), ...rc, available_until: v('a_u') || null }, ph, dc)
+      await createItem(await myId(), { title: v('a_t'), cat: v('a_c'), type: ty, price: ty === 'free' ? 0 : +v('a_p'), orig: +v('a_o') || 0, cond: v('a_d') || 'Good', seller_name: v('a_n'), ...rc, available_until: v('a_u') || null }, ph, dc)
       show(ui.success(v('a_t'))); load(true)
     } catch (err) { toast(/Limit/.test(err.message) ? 'Limit reached: 10 listings per user' : whyFail(err, 'publish')); b.disabled = false; b.textContent = 'Publish listing' }
   }
@@ -256,14 +256,18 @@ document.addEventListener('input', e => {
 const whyFail = (e, what = 'post') => {
   console.error(e)
   const m = String(e?.message || e || '')
+  // Short technical tail (status/code + first words of the real error) so a screenshot is enough to find the cause.
+  const tail = ` [${[e?.statusCode || e?.status || e?.code, m.replace(/\s+/g, ' ').slice(0, 90)].filter(Boolean).join(' ')}]`
   if (/^BAD_IMAGE$/.test(m)) return 'Could not read a photo. Pick it again from Gallery, or choose a smaller one.'
   if (/Limit/i.test(m)) return m
-  if (/row-level security|violates|not allowed|403|unauthorized|jwt/i.test(m)) return 'Not allowed. Log out, log in again and retry.'
-  if (/payload too large|too large|413/i.test(m)) return 'Photo is too large. Pick a smaller one.'
+  if (/row-level security|violates|not allowed|403|unauthorized|jwt/i.test(m)) return 'Not allowed. Log out, log in again and retry.' + tail
+  if (/payload too large|too large|413/i.test(m)) return 'Photo is too large. Pick a smaller one.' + tail
   if (/failed to fetch|networkerror|load failed|timeout|network/i.test(m)) return 'Network problem. Check your internet and retry.'
-  if (/randomUUID|is not a function|undefined/i.test(m)) return 'Your browser is too old. Open the site in latest Chrome.'
-  return `Could not ${what}. (${m.slice(0, 60) || 'unknown error'})`
+  if (/randomUUID|is not a function/i.test(m)) return 'Your browser is too old. Open the site in latest Chrome.' + tail
+  return `Could not ${what}.` + tail
 }
+// The signed-in user's id. S.user can be empty for a moment right after sign-up, so ask Supabase directly if needed.
+const myId = async () => S.user?.id || (await supabase.auth.getUser()).data?.user?.id
 const reveal_err = e => /limit/i.test(e?.message || '') ? e.message : 'Could not load the contact. Try again.'
 // Login ke baad: jis item par "Interested" dabaya tha, wahi dobara kholo aur contact reveal karo
 async function resume() {
