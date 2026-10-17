@@ -1,7 +1,7 @@
 import './style.css'
 import { supabase } from './supabase.js'
 import * as ui from './ui.js'
-import { listItems, createItem, deleteItem, getItem, revealContact, phones, PAGE } from './items.js'
+import { listItems, createItem, deleteItem, getItem, phones, PAGE } from './items.js'
 import { captchaOn, captchaToken, mountCaptcha, resetCaptcha } from './captcha.js'
 import { signIn, signUp, verifyCode, forgot, setPassword, logout } from './auth.js'
 import * as x from './extras.js'
@@ -17,7 +17,7 @@ import { mountCubes } from './cube.js'
 const $ = s => document.querySelector(s)
 const showLogin = () => { show(ui.loginForm(S)); if (['login', 'signup', 'forgot'].includes(S.mode)) mountCaptcha() }
 // STATE: poore app ka data ek jagah. Badlo, phir load()/paint() chalao.
-const S = { user: null, items: [], cursor: null, more: false, busy: false, view: 'all', q: '', type: 'all', openId: null, gal: 0, mode: 'login', vtype: 'signup', mail: '', pending: null, extra: null, revealed: new Set(), tab: 'home', menu: false, lf: [], lfk: 'all', lfPick: 'lost', cat: 'all', events: [], notes: [], nq: '', admin: false, saved: new Set(), profile: null, unread: 0, sub: 'ads', board: 'shop', needs: [], myItems: [], savedItems: [], notifs: [], hostel: '', chats: [], chatUnread: 0, pendChat: null, info: 'menu', ih: '', ic: null, iday: new Date().getDay(), mrows: [], crows: [] }
+const S = { user: null, items: [], cursor: null, more: false, busy: false, view: 'all', q: '', type: 'all', openId: null, gal: 0, mode: 'login', vtype: 'signup', mail: '', pending: null, extra: null, revealed: new Set(), tab: 'home', menu: false, lf: [], lfk: 'all', lfPick: 'lost', cat: 'all', events: [], notes: [], nq: '', admin: false, saved: new Set(), profile: null, unread: 0, sub: 'ads', board: 'shop', needs: [], myItems: [], savedItems: [], notifs: [], hostel: '', chats: [], chatUnread: 0, pendChat: null, info: 'menu', ih: '', ic: null, times: [], mfDirty: false, iday: new Date().getDay(), mrows: [], crows: [] }
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2400) }
 const show = html => { $('#sheet').innerHTML = html; $('#modal').classList.add('open') }
@@ -41,7 +41,7 @@ const HOOKS = {
   events: { load: () => loadEvents(), add: () => S.admin ? show(x.eventForm()) : toast('Only admins and club heads can post events') },
   notes: { load: () => loadNotes(), add: () => show(x.noteForm()) },
   lost: { load: () => loadLF(), add: () => { S.lfPick = 'lost'; show(lf.lfForm(S.profile || {})) } },
-  info: { load: () => loadInfo(), add: () => { if (!S.admin) return toast('Only admins can edit this page'); if (S.info === 'menu') { show(info.menuForm(S)); info.fillMenuForm(S) } else show(info.contactForm()) } },
+  info: { load: () => loadInfo(), add: () => { if (!S.admin) return toast('Only admins can edit this page'); if (S.info === 'menu') openDash(); else show(info.contactForm()) } },
   me: { load: () => loadMe(), add: () => show(ui.form(S.profile || {})) }
 }
 
@@ -64,8 +64,9 @@ document.addEventListener('change', e => {
   if (id === 'hf') { S.hostel = e.target.value; load(true) }
   else if (id === 'ih') { S.ih = e.target.value; paintInfo() }
   else if (id === 'ic') { S.ic = e.target.value; paintInfo() }
-  else if (id === 'mf_h' || id === 'mf_d') info.fillMenuForm(S)
+  else if ((e.target.name === 'mf_hs' || e.target.name === 'mf_ds') && !S.mfDirty) info.fillMenuForm(S)
 })
+document.addEventListener('input', e => { if (/^mf_(breakfast|lunch|snacks|dinner)$/.test(e.target.id)) S.mfDirty = true })
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && e.target.id === 'cm') { e.preventDefault(); $('[data-act=send]')?.click() } })
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { S.pending = null; S.pendChat = null; if (S.menu) { S.menu = false; paint() } hide() } })
 
@@ -86,7 +87,6 @@ document.addEventListener('click', async e => {
   else if (a === 'tab') { const t = b.dataset.t; if (t === 'wanted') { S.tab = 'home'; S.board = 'wanted' } else { S.tab = t; if (t === 'home') S.board = 'shop' } showTab() }
   else if (a === 'tpl') { $('#d_t').value = b.dataset.t; $('#d_k').value = 'borrow' }
   else if (a === 'board') { S.board = b.dataset.v; $('#shop').hidden = S.board !== 'shop'; $('#wanted').hidden = S.board !== 'wanted'; paint(); if (S.board === 'wanted') loadNeeds() }
-  else if (a === 'help') { if (!S.user) { S.mode = 'login'; return showLogin() } b.disabled = true; try { await revealContact('need', b.dataset.id); S.revealed.add(b.dataset.id); burst() } catch (err) { toast(reveal_err(err)) } await loadNeeds() }
   else if (a === 'delneed') { if (!confirm('Remove this request?')) return
     try { toast(await nd.delNeed(b.dataset.id) ? 'Request removed' : 'Not allowed'); loadNeeds() } catch (err) { toast('Could not remove it') } }
   else if (a === 'chat') {
@@ -110,12 +110,31 @@ document.addEventListener('click', async e => {
   else if (a === 'goinfo') { S.tab = 'info'; S.info = b.dataset.v; showTab() }
   else if (a === 'imode') { S.info = b.dataset.v; paintInfo() }
   else if (a === 'iday') { S.iday = +b.dataset.v; paintInfo() }
-  else if (a === 'editmenu') { show(info.menuForm(S)); const h = $('#mf_h'); if (h) h.value = S.ih || info.defaultHostel(S); info.fillMenuForm(S) }
+  else if (a === 'editmenu') openDash()
+  else if (a === 'alldays') { document.querySelectorAll('input[name="mf_ds"]').forEach(i => { i.checked = true }); if (!S.mfDirty) info.fillMenuForm(S) }
   else if (a === 'savemenu') {
-    const h = $('#mf_h').value, d = $('#mf_d').value, days = d === 'all' ? [0, 1, 2, 3, 4, 5, 6] : [+d]
+    const hs = info.picked.hostels(), ds = info.picked.days()
+    if (!hs.length) return toast('Tick at least one hostel'); if (!ds.length) return toast('Tick at least one day')
+    const meals = Object.fromEntries(['breakfast', 'lunch', 'snacks', 'dinner'].map(k => [k, v('mf_' + k)]))
+    if (!confirm(`Save for ${hs.length} hostel(s) and ${ds.length} day(s)?`)) return
     b.disabled = true
-    try { await info.saveMenu(h, days, Object.fromEntries(['breakfast', 'lunch', 'snacks', 'dinner'].map(m => [m, v('mf_' + m)]))); hide(); toast('Menu saved'); loadInfo() }
-    catch (err) { toast('Could not save the menu'); b.disabled = false } }
+    try { await info.saveMenu(hs, ds, meals); hide(); toast('Menu saved'); loadInfo() }
+    catch (err) { console.error(err); toast('Could not save the menu'); b.disabled = false } }
+  else if (a === 'copyweek') {
+    const from = v('cw_f'), to = info.picked.targets().filter(h => h !== from)
+    if (!to.length) return toast('Tick the hostels to copy to')
+    if (!confirm(`Copy ${from}'s whole week to ${to.length} hostel(s)? Matching meals will be replaced.`)) return
+    b.disabled = true
+    try { const n = await info.copyWeek(from, to, S.mrows); hide(); toast(`Copied (${n} entries)`); loadInfo() }
+    catch (err) { console.error(err); toast(/Nothing to copy/.test(err.message) ? 'That hostel has no menu yet' : 'Could not copy'); b.disabled = false } }
+  else if (a === 'savetimes') {
+    const rows = []
+    for (const k of ['breakfast', 'lunch', 'snacks', 'dinner']) { const f = v(`mt_${k}_f`), t = v(`mt_${k}_t`)
+      if (!/^\d\d:\d\d$/.test(f) || !/^\d\d:\d\d$/.test(t) || f >= t) return toast(`Check the ${k} timing: start must be before end`)
+      rows.push({ meal: k, from_t: f, to_t: t }) }
+    b.disabled = true
+    try { await info.saveTimes(rows); hide(); toast('Timings saved'); loadInfo() }
+    catch (err) { console.error(err); toast('Could not save. Run migration 010 first.'); b.disabled = false } }
   else if (a === 'addcontact') show(info.contactForm())
   else if (a === 'createcontact') {
     const ph = v('c_p').replace(/[\s-]/g, ''); if (v('c_n').length < 2) return toast('Enter a name'); if (!/^\+?\d{6,14}$/.test(ph)) return toast('Enter a valid phone number (digits only)')
@@ -126,11 +145,6 @@ document.addEventListener('click', async e => {
     try { await info.delContact(b.dataset.id); toast('Removed'); loadInfo() } catch (err) { toast('Could not remove it') } }
   else if (a === 'lfkind') { S.lfk = b.dataset.v; paint(); loadLF() }
   else if (a === 'lfpick') { S.lfPick = b.dataset.v; document.querySelectorAll('#l_kind button').forEach(x => x.classList.toggle('on', x === b)) }
-  else if (a === 'lfcontact') {
-    if (!S.user) { S.mode = 'login'; return showLogin() }
-    b.disabled = true
-    try { await revealContact('lost', b.dataset.id); S.revealed.add(b.dataset.id); burst() } catch (err) { toast(reveal_err(err)) }
-    loadLF() }
   else if (a === 'lfdone') { try { toast(await lf.resolveLF(b.dataset.id) ? 'Marked as done. Thanks for closing the loop.' : 'Not allowed'); loadLF() } catch (err) { toast('Could not update it') } }
   else if (a === 'lfdel') {
     if (!confirm('Remove this post?')) return
@@ -156,9 +170,9 @@ document.addEventListener('click', async e => {
   else if (a === 'menu') { S.menu = !S.menu; paint(); return }
   else if (a === 'editprof') show(acct.profForm(S.profile || {}))
   else if (a === 'saveprof') {
-    const ph = v('p_m'); if (!v('p_h')) return toast('Choose your hostel'); if (v('p_n').length < 2) return toast('Enter your name'); if (ph && !/^\d{10}$/.test(ph)) return toast('Enter a 10-digit mobile number')
+    if (!v('p_h')) return toast('Choose your hostel'); if (v('p_n').length < 2) return toast('Enter your name')
     b.disabled = true
-    try { S.profile = await acct.saveProfile(S.user.id, { name: v('p_n'), block: v('p_b'), phone: ph || null, hostel: v('p_h') }, $('#p_a').files[0], S.profile?.avatar); hide(); toast('Profile saved'); loadMe() }
+    try { S.profile = await acct.saveProfile(S.user.id, { name: v('p_n'), block: v('p_b'), hostel: v('p_h') }, $('#p_a').files[0], S.profile?.avatar); hide(); toast('Profile saved'); loadMe() }
     catch (err) { toast('Could not save profile'); b.disabled = false }
   } else if (a === 'setprice') {
     const id = b.dataset.id, val = +$('#pr_' + id).value; if (!(val >= 0 && val <= 100000)) return toast('Enter a valid price'); b.disabled = true
@@ -189,15 +203,6 @@ document.addEventListener('click', async e => {
     if (!confirm('Delete this permanently?')) return
     try { const ok = a === 'delev' ? await x.delEvent(b.dataset.id) : await x.delNote(S.notes.find(n => n.id === b.dataset.id)); toast(ok ? 'Removed' : 'Not allowed'); a === 'delev' ? loadEvents() : loadNotes() }
     catch (err) { toast('Could not remove it') }
-  }
-  else if (a === 'interested') {
-    const id = b.dataset.id
-    if (!S.user) { S.pending = id; S.mode = 'login'; showLogin(); return }   // login ke baad resume() isi item par wapas lata hai
-    b.disabled = true
-    try {
-      const it = open(); it.phone = await revealContact('item', id)
-      S.revealed.add(id); show(ui.detail(it, S, S.gal)); burst()
-    } catch (err) { toast(reveal_err(err)); b.disabled = false }
   }
   else if (a === 'gal') { S.gal = +b.dataset.k; show(ui.detail(open(), S, S.gal)) }
   else if (a === 'mode') { S.mail = $('#em')?.value.trim() || S.mail; S.mode = b.dataset.m; showLogin() }
@@ -268,20 +273,12 @@ const whyFail = (e, what = 'post') => {
 }
 // The signed-in user's id. S.user can be empty for a moment right after sign-up, so ask Supabase directly if needed.
 const myId = async () => S.user?.id || (await supabase.auth.getUser()).data?.user?.id
-const reveal_err = e => /limit/i.test(e?.message || '') ? e.message : 'Could not load the contact. Try again.'
-// Login ke baad: jis item par "Interested" dabaya tha, wahi dobara kholo aur contact reveal karo
+// Login ke baad: jo chat shuru karne ja rahe the, wahi poori karo
 async function resume() {
   if (S.pendChat && S.user) {   // they tapped Message while logged out: finish that now
     const pc = S.pendChat; S.pendChat = null
     try { await openThread(await chat.getChat(await chat.startChat(pc.k, pc.id))) } catch (err) { toast(chat.startErr(err)) }
     return }
-  if (!S.pending || !S.user) return
-  const id = S.pending; S.pending = null
-  try { S.extra = S.items.find(i => i.id === id) || await getItem(id) } catch (e) { return }
-  if (!S.extra) return
-  S.openId = id; S.gal = 0
-  try { open().phone = await revealContact('item', id); S.revealed.add(id); burst(); toast('You are in! Contact the seller below.') } catch (err) { toast(reveal_err(err)) }
-  show(ui.detail(open(), S, 0))
 }
 // Confetti: emojis upar udte hain, 1 second mein hat jate hain
 function burst() {
@@ -304,9 +301,10 @@ async function openThread(c) {
 }
 async function loadInfo() {
   // S.ih / S.ic stay unset until the person picks one, so the default follows their profile hostel even if the profile loads a moment later.
-  try { [S.mrows, S.crows] = await Promise.all([info.listMenu(), info.listContacts()]) } catch (e) { toast('Could not load hostel info') }
+  try { [S.mrows, S.crows, S.times] = await Promise.all([info.listMenu(), info.listContacts(), info.listTimes()]) } catch (e) { toast('Could not load hostel info') }
   paintInfo()
 }
+function openDash() { S.mfDirty = false; show(info.menuForm(S)); info.fillMenuForm(S) }
 function paintInfo() { $('#imode').innerHTML = info.modeChips(S); $('#ibody').innerHTML = S.info === 'menu' ? info.menuView(S) : info.contactsView(S) }
 
 // "+" button: login chahiye, phir current section ka apna form (HOOKS.add)

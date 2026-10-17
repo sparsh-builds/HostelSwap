@@ -43,5 +43,4 @@ export const dash = S => {
 }
 export const profForm = p => `<div class="row" style="justify-content:space-between"><h2>Edit profile</h2><button class="btn ghost sm" data-act="close">✕</button></div>
   <label>Name<input class="f" id="p_n" maxlength="40" value="${esc(p.name || '')}"></label><label>Your hostel<select class="f" id="p_h">${hostelOptions(p.hostel, false)}</select></label><label>Block / room<input class="f" id="p_b" maxlength="30" value="${esc(p.block || '')}" placeholder="Block C"></label>
-  <label>Mobile (used to prefill your listings)<input class="f" id="p_m" inputmode="numeric" maxlength="10" value="${esc(p.phone || '')}"></label>
   <label>Profile photo<input class="f" id="p_a" type="file" accept="image/*"></label><button class="btn acc" data-act="saveprof" style="width:100%">Save profile</button>`

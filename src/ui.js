@@ -57,11 +57,8 @@ export function detail(i, S, gal) {
   ${cur ? `<img class="main-img" src="${esc(imgUrl(cur))}" alt="Item photo"><div class="thumbs">${all.map((u, k) => `<img src="${esc(imgUrl(u))}" class="${k === gal ? 'on' : ''}" data-act="gal" data-k="${k}" loading="lazy" alt="${k >= i.photos.length ? 'Bill' : 'Photo'} ${k + 1}">`).join('')}</div>` : ''}
   ${i.docs.length ? `<div class="meta">The last ${i.docs.length} image(s) are the bill / proof.</div>` : ''}
   <div class="row" style="margin-top:10px"><button class="btn ghost sm ${S.saved?.has(i.id) ? 'on' : ''}" data-act="save" data-id="${i.id}">♥ Save</button><a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(i.title + ' - ' + pt(i) + ' on HostelSwap: ' + location.origin + '/#item=' + i.id)}">Share on WhatsApp</a></div>
-  ${mine ? '' : `${S.revealed.has(i.id) && i.phone ? `<div class="box reveal"><b>${esc(i.seller_name)}</b><div class="meta">${esc(i.phone)}</div>
-       <div class="row" style="margin-top:8px"><a class="btn acc" href="tel:+91${esc(i.phone)}">Call</a>
-       <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/91${esc(i.phone)}?text=${encodeURIComponent('Hi, I saw ' + i.title + ' on HostelSwap. Is it still available?')}">WhatsApp</a></div><div class="meta" style="margin-top:8px">Safety tip: meet in a public spot in the hostel and pay only after you see the item.</div></div>` : ''}
-    <div class="row cta" style="margin-top:14px"><button class="btn acc" data-act="chat" data-k="item" data-id="${i.id}" style="flex:1">Message seller</button>${i.show_phone && !(S.revealed.has(i.id) && i.phone) ? `<button class="btn ghost" data-act="interested" data-id="${i.id}">Show number</button>` : ''}</div>
-    <p class="meta" style="text-align:center">Listed by <b>${esc(i.seller_name)}</b>${i.hostel ? ' · ' + esc(hostelName(i.hostel)) : ''}. ${i.show_phone ? '' : 'This seller shares their number only in chat. '}${S.user ? '' : 'You will log in first, then come right back here.'}</p>`}
+  ${mine ? '' : `<div class="row cta" style="margin-top:14px"><button class="btn acc" data-act="chat" data-k="item" data-id="${i.id}" style="flex:1">Message seller</button></div>
+    <p class="meta" style="text-align:center">Listed by <b>${esc(i.seller_name)}</b>${i.hostel ? ' · ' + esc(hostelName(i.hostel)) : ''}. Chat stays on HostelSwap, so numbers stay private. Meet in a public spot and pay only after you see the item. ${S.user ? '' : 'You will log in first, then come right back here.'}</p>`}
   ${mine ? `<div class="box"><b>This is your listing</b><div class="meta">Remove it once it is sold.</div><button class="btn bad" data-act="del" style="margin-top:6px">Mark sold / Remove</button></div>` : ''}`
 }
 
@@ -129,15 +126,12 @@ const leftTxt = i => { const d = daysLeft(i); return d === null ? '' : d <= 1 ? 
 // ---- hostel + how people reach you (used by the item, Wanted and Lost forms; prefix = a, d or l) ----
 export const hostelOptions = (sel, withAll) => (withAll ? `<option value="">All hostels</option>` : `<option value="">Choose your hostel</option>`)
   + HOSTELS.map(h => `<option value="${h.id}" ${h.id === sel ? 'selected' : ''}>${esc(h.name)}</option>`).join('')
-export const contactFields = (pre, p = {}) => `<label>Your hostel<select class="f" id="${pre}_h">${hostelOptions(p.hostel, false)}</select></label>
-  <label>How should people reach you?<select class="f" id="${pre}_cm"><option value="chat">Chat only (keeps my number private)</option><option value="phone">Chat and show my number</option></select></label>
-  <label>Mobile (only used if you choose to show it)<input class="f" id="${pre}_m" inputmode="numeric" maxlength="10" value="${esc(p.phone || '')}"></label>`
-// Reads those three fields. Returns { err } or the columns to save.
+export const contactFields = (pre, p = {}) => `<label>Your hostel<select class="f" id="${pre}_h">${hostelOptions(p.hostel, false)}</select></label>`
+// Everything goes through chat, so no phone number is ever collected or shown.
 export const readContact = (get, pre) => {
-  const hostel = get(`${pre}_h`), mode = get(`${pre}_cm`), ph = get(`${pre}_m`)
+  const hostel = get(`${pre}_h`)
   if (!hostel) return { err: 'Choose your hostel' }
-  if (mode === 'phone' && !/^\d{10}$/.test(ph)) return { err: 'Enter a 10-digit mobile number to show it' }
-  return { hostel, show_phone: mode === 'phone', phone: mode === 'phone' ? ph : null }
+  return { hostel, show_phone: false, phone: null }
 }
 export const hostelFilter = S => hostelOptions(S.hostel || '', true)
 // Three shortcuts under the Home hero: the things people open every day.

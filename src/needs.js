@@ -26,12 +26,10 @@ const fmt = d => new Date(d + 'T12:00:00').toLocaleDateString([], { day: 'numeri
 export const modeChips = S => [['shop', 'For sale'], ['wanted', 'Wanted']].map(([v, t]) => `<button class="${S.board === v ? 'on' : ''}" data-act="board" data-v="${v}">${t}</button>`).join('')
 export const needCards = (list, S) => list.map(d => {
   const mine = S.user && d.owner_id === S.user.id
-  const contact = `<b>${esc(d.phone)}</b><a class="btn acc sm" href="tel:+91${esc(d.phone)}">Call</a>
-    <a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/91${esc(d.phone)}?text=${encodeURIComponent('Hi, I saw your request for ' + d.title + ' on HostelSwap. I can help.')}">WhatsApp</a>`
   const w = when(d)
   return `<div class="ev">${badge(d)}<div class="evb"><span class="tag">${KIND[d.kind]}</span>${w ? ` <span class="left ${w[1] ? 'urgent' : ''}" style="margin:0">${w[0]}</span>` : ''}<h3>${esc(d.title)}</h3>${d.details ? `<p>${esc(d.details)}</p>` : ''}
   <div class="meta">${d.needed_from && d.needed_by ? '' + (d.needed_from === d.needed_by ? 'only on ' + fmt(d.needed_from) : fmt(d.needed_from) + ' to ' + fmt(d.needed_by)) + ' · ' : d.needed_by ? 'needed by ' + fmt(d.needed_by) + ' · ' : ''}${d.budget ? 'up to ₹' + d.budget + ' · ' : ''}${esc(d.by_name)}${d.hostel ? ' · ' + esc(hostelName(d.hostel)) : ''} · ${ago(d.created_at)}</div>
-  <div class="row" style="margin-top:10px">${mine ? '' : `${S.revealed.has(d.id) && d.phone ? contact : ''}<button class="btn acc sm" data-act="chat" data-k="need" data-id="${d.id}">I can help</button>${d.show_phone && !(S.revealed.has(d.id) && d.phone) ? `<button class="btn ghost sm" data-act="help" data-id="${d.id}">Show number</button>` : ''}`}
+  <div class="row" style="margin-top:10px">${mine ? '' : `<button class="btn acc sm" data-act="chat" data-k="need" data-id="${d.id}">I can help</button>`}
   ${mine || S.admin ? `<button class="btn ghost sm" data-act="delneed" data-id="${d.id}">Remove</button>` : ''}</div></div></div>` }).join('')
   || '<div class="empty">No requests right now. Need something? Use Post and ask.</div>'
 export const needForm = p => `<div class="row" style="justify-content:space-between"><h2>I need…</h2><button class="btn ghost sm" data-act="close">✕</button></div>

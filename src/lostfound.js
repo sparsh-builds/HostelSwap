@@ -37,11 +37,8 @@ export const lfChips = S => [['all', 'All'], ['lost', 'Lost'], ['found', 'Found'
 
 export const lfCards = (list, S) => list.map(d => {
   const mine = S.user && d.owner_id === S.user.id
-  const msg = encodeURIComponent(d.kind === 'found' ? `Hi, I think the ${d.title} you found on HostelSwap is mine.` : `Hi, I may have seen the ${d.title} you lost. Posted on HostelSwap.`)
-  const contact = `<b>${esc(d.phone)}</b><a class="btn acc sm" href="tel:+91${esc(d.phone)}">Call</a>
-    <a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/91${esc(d.phone)}?text=${msg}">WhatsApp</a>`
   const act = mine ? `<button class="btn acc sm" data-act="lfdone" data-id="${d.id}">${d.kind === 'found' ? 'Returned to owner' : 'I got it back'}</button><button class="btn ghost sm" data-act="lfdel" data-id="${d.id}">Remove</button>`
-    : `${S.revealed.has(d.id) && d.phone ? contact : ''}<button class="btn acc sm" data-act="chat" data-k="lost" data-id="${d.id}">${d.kind === 'found' ? 'This is mine' : 'I have seen it'}</button>${d.show_phone && !(S.revealed.has(d.id) && d.phone) ? `<button class="btn ghost sm" data-act="lfcontact" data-id="${d.id}">Show number</button>` : ''}${S.admin ? `<button class="btn ghost sm" data-act="lfdel" data-id="${d.id}">Remove</button>` : ''}`
+    : `<button class="btn acc sm" data-act="chat" data-k="lost" data-id="${d.id}">${d.kind === 'found' ? 'This is mine' : 'I have seen it'}</button>${S.admin ? `<button class="btn ghost sm" data-act="lfdel" data-id="${d.id}">Remove</button>` : ''}`
   return `<div class="ev lf">${d.photo ? `<img class="lfp" src="${esc(imgUrl(d.photo))}" alt="" loading="lazy">` : `<div class="lfp none ${d.kind}" aria-hidden="true">${d.kind === 'found' ? 'Found' : 'Lost'}</div>`}
   <div class="evb"><span class="tag ${d.kind}">${d.kind === 'found' ? 'Found' : 'Lost'}</span><h3>${esc(d.title)}</h3>${d.details ? `<p>${esc(d.details)}</p>` : ''}
   <div class="meta">${d.kind === 'found' ? 'Found' : 'Lost'} on ${fmt(d.happened_on)} near ${esc(d.place)} · ${esc(d.by_name)}${d.hostel ? ' · ' + esc(hostelName(d.hostel)) : ''} · ${ago(d.created_at)}</div>

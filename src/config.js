@@ -22,3 +22,6 @@ export const MEALS = [
   { id: 'dinner', label: 'Dinner', from: '19:30', to: '21:30' }
 ]
 export const DAYS = [{ d: 1, s: 'Mon' }, { d: 2, s: 'Tue' }, { d: 3, s: 'Wed' }, { d: 4, s: 'Thu' }, { d: 5, s: 'Fri' }, { d: 6, s: 'Sat' }, { d: 0, s: 'Sun' }]   // d = JS getDay()
+
+// "Pay mess fees" button on the Mess page. Set it to '' to hide the button.
+export const QFIX = 'https://www.eduqfix.com/PayDirect/#/student'

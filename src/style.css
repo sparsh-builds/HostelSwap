@@ -241,3 +241,14 @@ section.enter{animation:flip .55s cubic-bezier(.2,.8,.2,1) both;transform-origin
 
 /* Toasts must sit above the popup (modal is z-index 20), or errors inside forms are invisible */
 #toast{z-index:9999}
+
+/* Mess dashboard (admin) */
+.pks{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px;align-items:center}
+.pk{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:500}
+.pk input{margin:0;accent-color:var(--acc)}.pk:has(input:checked){background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.box h3{font-size:18px;margin-bottom:4px}.f.tm{width:auto;flex:1;min-width:104px;margin:0}
+
+/* Mess: live banner */
+.live{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:14px;margin:4px 0 12px;font-size:14px;border:1px solid var(--line);background:var(--card)}
+.live.now{background:var(--acc);color:#111B2E;border-color:var(--acc)}
+.live span{font-size:13px;opacity:.85}
