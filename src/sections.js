@@ -8,3 +8,4 @@ export const SECTIONS = [
   { id: 'lost', icon: '🔍', label: 'Lost & found', short: 'Lost', faces: ['🔑', '🎒', '📱', '💳', '🧢', '🔍'] },
   { id: 'me', icon: '👤', label: 'Me', bar: false }   // bar:false = avatar menu se access hota hai
 ]
+
