@@ -1,8 +1,9 @@
 import { supabase } from './supabase.js'
-import { esc, ago } from './ui.js'
+import { esc, ago, contactFields } from './ui.js'
+import { hostelName } from './config.js'
 import { withPhones } from './items.js'
 
-const COLS = 'id,created_at,owner_id,title,details,kind,needed_from,needed_by,budget,by_name'
+const COLS = 'id,created_at,owner_id,title,details,kind,needed_from,needed_by,budget,by_name,hostel,show_phone'
 const today = () => new Date().toLocaleDateString('en-CA')   // aaj ki date (YYYY-MM-DD), local timezone mein
 export async function listNeeds() {   // phones come from reveal_contact(); expired requests stay hidden
   const { data, error } = await supabase.from('needs').select(COLS)
@@ -29,8 +30,8 @@ export const needCards = (list, S) => list.map(d => {
     <a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/91${esc(d.phone)}?text=${encodeURIComponent('Hi, I saw your request for ' + d.title + ' on HostelSwap. I can help.')}">WhatsApp</a>`
   const w = when(d)
   return `<div class="ev">${badge(d)}<div class="evb"><span class="tag">${KIND[d.kind]}</span>${w ? ` <span class="left ${w[1] ? 'urgent' : ''}" style="margin:0">${w[0]}</span>` : ''}<h3>${esc(d.title)}</h3>${d.details ? `<p>${esc(d.details)}</p>` : ''}
-  <div class="meta">${d.needed_from && d.needed_by ? '' + (d.needed_from === d.needed_by ? 'only on ' + fmt(d.needed_from) : fmt(d.needed_from) + ' to ' + fmt(d.needed_by)) + ' · ' : d.needed_by ? 'needed by ' + fmt(d.needed_by) + ' · ' : ''}${d.budget ? 'up to ₹' + d.budget + ' · ' : ''}${esc(d.by_name)} · ${ago(d.created_at)}</div>
-  <div class="row" style="margin-top:10px">${mine ? '' : S.revealed.has(d.id) && d.phone ? contact : `<button class="btn acc sm" data-act="help" data-id="${d.id}">I can help</button>`}
+  <div class="meta">${d.needed_from && d.needed_by ? '' + (d.needed_from === d.needed_by ? 'only on ' + fmt(d.needed_from) : fmt(d.needed_from) + ' to ' + fmt(d.needed_by)) + ' · ' : d.needed_by ? 'needed by ' + fmt(d.needed_by) + ' · ' : ''}${d.budget ? 'up to ₹' + d.budget + ' · ' : ''}${esc(d.by_name)}${d.hostel ? ' · ' + esc(hostelName(d.hostel)) : ''} · ${ago(d.created_at)}</div>
+  <div class="row" style="margin-top:10px">${mine ? '' : `${S.revealed.has(d.id) && d.phone ? contact : ''}<button class="btn acc sm" data-act="chat" data-k="need" data-id="${d.id}">I can help</button>${d.show_phone && !(S.revealed.has(d.id) && d.phone) ? `<button class="btn ghost sm" data-act="help" data-id="${d.id}">Show number</button>` : ''}`}
   ${mine || S.admin ? `<button class="btn ghost sm" data-act="delneed" data-id="${d.id}">Remove</button>` : ''}</div></div></div>` }).join('')
   || '<div class="empty">No requests right now. Need something? Use Post and ask.</div>'
 export const needForm = p => `<div class="row" style="justify-content:space-between"><h2>I need…</h2><button class="btn ghost sm" data-act="close">✕</button></div>
@@ -40,6 +41,6 @@ export const needForm = p => `<div class="row" style="justify-content:space-betw
   <label>Details (optional)<textarea class="f" id="d_x" maxlength="300" rows="2" placeholder="Size, model, how long…"></textarea></label>
   <div class="row"><label style="flex:1">From<input class="f" id="d_f" type="date" min="${today()}"></label><label style="flex:1">Until<input class="f" id="d_d" type="date" min="${today()}"></label></div>
   <label>Budget ₹ (optional)<input class="f" id="d_b" type="number" min="0" max="100000"></label>
-  <div class="row"><label style="flex:2">Your name (+ block)<input class="f" id="d_n" maxlength="40" value="${esc(p.name ? p.name + (p.block ? ', ' + p.block : '') : '')}"></label>
-  <label style="flex:1">Mobile<input class="f" id="d_m" inputmode="numeric" maxlength="10" value="${esc(p.phone || '')}"></label></div>
+  <label>Your name (+ block)<input class="f" id="d_n" maxlength="40" value="${esc(p.name ? p.name + (p.block ? ', ' + p.block : '') : '')}"></label>
+  ${contactFields('d', p)}
   <button class="btn acc" data-act="createneed" style="width:100%">Post request</button>`

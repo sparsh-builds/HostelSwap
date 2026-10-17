@@ -1,8 +1,9 @@
 import { supabase } from './supabase.js'
-import { esc, ago } from './ui.js'
+import { esc, ago, contactFields } from './ui.js'
+import { hostelName } from './config.js'
 import { withPhones, imgUrl, upload } from './items.js'
 
-const COLS = 'id,created_at,owner_id,kind,title,details,place,happened_on,photo,by_name,resolved'
+const COLS = 'id,created_at,owner_id,kind,title,details,place,happened_on,photo,by_name,resolved,hostel,show_phone'
 const today = () => new Date().toLocaleDateString('en-CA')
 const fmt = d => new Date(d + 'T12:00:00').toLocaleDateString([], { day: 'numeric', month: 'short' })
 
@@ -40,11 +41,10 @@ export const lfCards = (list, S) => list.map(d => {
   const contact = `<b>${esc(d.phone)}</b><a class="btn acc sm" href="tel:+91${esc(d.phone)}">Call</a>
     <a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/91${esc(d.phone)}?text=${msg}">WhatsApp</a>`
   const act = mine ? `<button class="btn acc sm" data-act="lfdone" data-id="${d.id}">${d.kind === 'found' ? 'Returned to owner' : 'I got it back'}</button><button class="btn ghost sm" data-act="lfdel" data-id="${d.id}">Remove</button>`
-    : S.revealed.has(d.id) && d.phone ? contact
-    : `<button class="btn acc sm" data-act="lfcontact" data-id="${d.id}">${d.kind === 'found' ? 'This is mine' : 'I have seen it'}</button>${S.admin ? `<button class="btn ghost sm" data-act="lfdel" data-id="${d.id}">Remove</button>` : ''}`
+    : `${S.revealed.has(d.id) && d.phone ? contact : ''}<button class="btn acc sm" data-act="chat" data-k="lost" data-id="${d.id}">${d.kind === 'found' ? 'This is mine' : 'I have seen it'}</button>${d.show_phone && !(S.revealed.has(d.id) && d.phone) ? `<button class="btn ghost sm" data-act="lfcontact" data-id="${d.id}">Show number</button>` : ''}${S.admin ? `<button class="btn ghost sm" data-act="lfdel" data-id="${d.id}">Remove</button>` : ''}`
   return `<div class="ev lf">${d.photo ? `<img class="lfp" src="${esc(imgUrl(d.photo))}" alt="" loading="lazy">` : `<div class="lfp none ${d.kind}" aria-hidden="true">${d.kind === 'found' ? 'Found' : 'Lost'}</div>`}
   <div class="evb"><span class="tag ${d.kind}">${d.kind === 'found' ? 'Found' : 'Lost'}</span><h3>${esc(d.title)}</h3>${d.details ? `<p>${esc(d.details)}</p>` : ''}
-  <div class="meta">${d.kind === 'found' ? 'Found' : 'Lost'} on ${fmt(d.happened_on)} near ${esc(d.place)} · ${esc(d.by_name)} · ${ago(d.created_at)}</div>
+  <div class="meta">${d.kind === 'found' ? 'Found' : 'Lost'} on ${fmt(d.happened_on)} near ${esc(d.place)} · ${esc(d.by_name)}${d.hostel ? ' · ' + esc(hostelName(d.hostel)) : ''} · ${ago(d.created_at)}</div>
   <div class="row" style="margin-top:10px">${act}</div></div></div>`
 }).join('') || '<div class="empty">Nothing posted right now. Lost or found something? Use Post.</div>'
 
@@ -56,6 +56,6 @@ export const lfForm = p => `<div class="row" style="justify-content:space-betwee
   <label>Details (optional)<textarea class="f" id="l_x" maxlength="300" rows="2" placeholder="Colour, brand, anything that helps"></textarea></label>
   <p class="meta" id="l_tip" style="margin:-4px 0 10px">Do not post ID numbers or full names from cards. The real owner should be able to tell you those.</p>
   <label>Photo (optional)<input class="f" id="l_ph" type="file" accept="image/*"></label>
-  <div class="row"><label style="flex:2">Your name (and block)<input class="f" id="l_n" maxlength="40" value="${esc(p.name ? p.name + (p.block ? ', ' + p.block : '') : '')}"></label>
-  <label style="flex:1">Mobile<input class="f" id="l_m" inputmode="numeric" maxlength="10" value="${esc(p.phone || '')}"></label></div>
+  <label>Your name (and block)<input class="f" id="l_n" maxlength="40" value="${esc(p.name ? p.name + (p.block ? ', ' + p.block : '') : '')}"></label>
+  ${contactFields('l', p)}
   <button class="btn acc" data-act="createlf" style="width:100%">Post</button>`
