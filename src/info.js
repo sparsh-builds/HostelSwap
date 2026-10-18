@@ -43,21 +43,39 @@ export const defaultHostel = S => messHostels.some(h => h.id === S.profile?.host
 // ---------- UI ----------
 export const modeChips = S => [['menu', 'Mess menu'], ['contacts', 'Important numbers']].map(([v, t]) => `<button class="${S.info === v ? 'on' : ''}" data-act="imode" data-v="${v}">${t}</button>`).join('')
 
+// Each meal has its own colour and emoji, so the page reads like the day: amber morning, green noon, coral snack time, indigo night.
+const LOOK = { breakfast: ['🍳', '#F2A516', '#111B2E'], lunch: ['🍛', '#2FA66A', '#fff'], snacks: ['☕', '#EF6A57', '#fff'], dinner: ['🌙', '#5B6EE1', '#fff'] }
+const bits = t => String(t || '').split(/\s*(?:\+|,|\n)\s*/).map(x => x.trim()).filter(Boolean)
+const WEEKDAY = { 1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday', 6: 'Saturday', 0: 'Sunday' }
+// Date number for each day tile: the Monday-to-Sunday week that contains today.
+const weekDates = () => { const t = new Date(), mon = new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7)); return DAYS.map((x, i) => [x.d, new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i).getDate()]) }
+export const nextDay = (cur, step) => DAYS[(DAYS.findIndex(x => x.d === cur) + step + DAYS.length) % DAYS.length].d
+// Plain text of one hostel's day, for sharing in a hostel group.
+export const menuText = S => {
+  const h = S.ih || defaultHostel(S), lines = mealList(S).map(m => { const r = pick(S.mrows, h, S.iday, m.id); return r ? `${m.label} (${clock(m.from)}): ${r.items}` : null }).filter(Boolean)
+  return lines.length ? `${hostelName(h)} mess, ${WEEKDAY[S.iday]}\n${lines.join('\n')}\n\nHostelSwap` : ''
+}
+
 export const menuView = S => {
-  const h = S.ih || defaultHostel(S), today = new Date().getDay()
+  const h = S.ih || defaultHostel(S), now = new Date(), today = now.getDay(), n = now.getHours() * 60 + now.getMinutes()
   // Only the meals this hostel actually serves (some mess sheets have no snacks), so there are no empty "Not added yet" cards.
   const meals = mealList(S).filter(m => DAYS.some(x => pick(S.mrows, h, x.d, m.id)))
-  const nm = S.iday === today ? nowMeal(new Date(), meals) : null
-  const cards = meals.map(m => { const r = pick(S.mrows, h, S.iday, m.id), mark = nm && nm[1] === m.id ? nm[0] : ''
-    return `<div class="ev meal ${mark === 'now' ? 'now' : ''}"><div class="evb"><div class="mt"><b>${m.label}</b><span class="meta">${clock(m.from)} to ${clock(m.to)}</span>${mark ? `<span class="tag">${mark === 'now' ? 'Now' : 'Next'}</span>` : ''}</div>
-      <p class="mi">${r ? esc(r.items) : '<span class="meta">Not added for this day</span>'}</p></div></div>` }).join('')
+  const nm = S.iday === today ? nowMeal(now, meals) : null
+  const cards = meals.map(m => { const r = pick(S.mrows, h, S.iday, m.id), mark = nm && nm[1] === m.id ? nm[0] : '', [ic, c, ink] = LOOK[m.id] || ['🍽️', '#888', '#fff']
+    const pct = mark === 'now' ? Math.max(4, Math.min(100, Math.round((n - mins(m.from)) / (mins(m.to) - mins(m.from)) * 100))) : 0
+    return `<div class="ev meal ${mark === 'now' ? 'now' : ''}" style="--mc:${c};--mi:${ink}"><div class="evb"><div class="mt"><span class="mic" aria-hidden="true">${ic}</span><b>${m.label}</b><span class="meta">${clock(m.from)} to ${clock(m.to)}</span>${mark ? `<span class="tag mtag">${mark === 'now' ? 'Now' : 'Next'}</span>` : ''}</div>
+      ${r ? `<div class="bits">${bits(r.items).map(x => `<span class="bit">${esc(x)}</span>`).join('')}</div>` : '<p class="mi"><span class="meta">Not added for this day</span></p>'}
+      ${pct ? `<div class="mprog" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${m.label} time elapsed"><i style="width:${pct}%"></i></div>` : ''}</div></div>` }).join('')
   const cur = nm && mealList(S).find(m => m.id === nm[1])
   const banner = cur ? `<div class="live ${nm[0]}">${nm[0] === 'now' ? `<b>${cur.label} is on now</b><span>closes in ${left(nm[2])}</span>` : `<b>Next: ${cur.label}</b><span>starts in ${left(nm[2])}</span>`}</div>` : ''
+  const dates = Object.fromEntries(weekDates())
+  const tiles = DAYS.map(x => `<button class="dt ${S.iday === x.d ? 'on' : ''} ${x.d === today ? 'today' : ''}" data-act="iday" data-v="${x.d}" aria-label="${WEEKDAY[x.d]}${x.d === today ? ' (today)' : ''}"><small>${x.s}</small><b>${dates[x.d]}</b></button>`).join('')
   return `${banner}<div class="bar"><select id="ih" aria-label="Hostel">${messHostels.map(x => `<option value="${x.id}" ${x.id === h ? 'selected' : ''}>${esc(x.name)}${S.profile?.hostel === x.id ? ' (your hostel)' : ''}</option>`).join('')}</select>
     ${QFIX ? `<a class="btn ghost sm" href="${QFIX}" target="_blank" rel="noopener">Pay mess fees</a>` : ''}
     ${S.admin ? '<button class="btn ghost sm" data-act="editmenu">Manage menu</button>' : ''}</div>
-    <div class="chips">${DAYS.map(x => `<button class="${S.iday === x.d ? 'on' : ''}" data-act="iday" data-v="${x.d}">${x.s}${x.d === today ? ' (today)' : ''}</button>`).join('')}</div>
-    ${meals.length ? `<div class="stack">${cards}</div>` : `<div class="empty">The ${esc(hostelName(h))} mess menu has not been added yet.${S.admin ? '<br>Tap <b>Manage menu</b> to add it.' : ''}</div>`}`
+    <div class="days" role="group" aria-label="Day">${tiles}</div>
+    <div class="dayhead"><h3>${WEEKDAY[S.iday]}${S.iday === today ? ' (today)' : ''}</h3>${S.iday !== today ? '<button class="btn ghost sm" data-act="iday" data-v="' + today + '">Back to today</button>' : ''}${meals.length ? '<button class="btn ghost sm" data-act="sharemenu">Share</button>' : ''}</div>
+    ${meals.length ? `<div class="stack mealstack ${S.dir || ''}">${cards}</div><p class="meta swipe">Swipe left or right to change the day.</p>` : `<div class="empty">The ${esc(hostelName(h))} mess menu has not been added yet.${S.admin ? '<br>Tap <b>Manage menu</b> to add it.' : ''}</div>`}`
 }
 export const contactsView = S => {
   const c = S.ic ?? (HOSTELS.some(h => h.id === S.profile?.hostel && h.id !== 'X') ? S.profile.hostel : ''), list = S.crows.filter(r => !c || r.hostel === 'all' || r.hostel === c)

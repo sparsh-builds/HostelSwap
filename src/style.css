@@ -222,8 +222,27 @@ section.enter{animation:flip .55s cubic-bezier(.2,.8,.2,1) both;transform-origin
 .bar select{min-width:0}
 
 /* Hostel info: meals and numbers */
-.meal .mt{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.meal .mi{margin:6px 0 0;white-space:pre-line;overflow-wrap:anywhere}
-.meal.now{border-color:var(--acc);box-shadow:0 0 0 3px rgba(255,196,0,.25)}
+.meal{--mc:var(--acc);--mi:#111B2E;border-left:6px solid var(--mc);background:color-mix(in srgb,var(--mc) 9%,var(--card));overflow:hidden}
+.meal .mt{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.meal .mi{margin:6px 0 0}
+.mic{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,var(--mc) 24%,var(--card));font-size:18px}
+.mtag{background:var(--mc);color:var(--mi)}
+.meal.now{box-shadow:0 0 0 3px color-mix(in srgb,var(--mc) 40%,transparent)}
+.bits{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.bit{padding:5px 12px;border-radius:999px;background:color-mix(in srgb,var(--mc) 18%,var(--card));border:1px solid color-mix(in srgb,var(--mc) 35%,var(--line));font-size:14px;font-weight:500;overflow-wrap:anywhere}
+.mprog{height:6px;border-radius:3px;background:color-mix(in srgb,var(--mc) 20%,var(--line));margin-top:12px;overflow:hidden}.mprog i{display:block;height:100%;background:var(--mc);border-radius:3px;transition:width .6s}
+/* Day tiles */
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:0 0 12px}
+.dt{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 0;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);transition:transform .12s,background .15s}
+.dt small{font-size:11px;color:var(--mute);font-weight:700}.dt b{font:800 18px 'Bricolage Grotesque',sans-serif}
+.dt:active{transform:scale(.94)}
+.dt.today:not(.on){border-color:var(--acc);box-shadow:inset 0 -3px 0 var(--acc)}
+.dt.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.dt.on small{color:inherit;opacity:.75}
+.dayhead{display:flex;align-items:center;gap:8px;margin:2px 0 10px}.dayhead h3{flex:1;font-size:22px}
+.swipe{text-align:center;margin:12px 0 0}
+@media(min-width:900px){.swipe{display:none}}
+/* The cards slide in from the side you swiped towards */
+.mealstack.to-left .meal{animation:sl .3s ease-out both}.mealstack.to-right .meal{animation:sr .3s ease-out both}
+@keyframes sl{from{opacity:0;transform:translateX(26px)}}@keyframes sr{from{opacity:0;transform:translateX(-26px)}}
 .ct{align-items:center}.ct .evb{flex:1;min-width:0}.ct h3{overflow-wrap:anywhere}
 
 /* Chat */

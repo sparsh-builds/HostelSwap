@@ -109,7 +109,9 @@ document.addEventListener('click', async e => {
   else if (a === 'inbox') { if (!S.user) { S.mode = 'login'; return showLogin() } S.tab = 'me'; S.sub = 'chats'; showTab() }
   else if (a === 'goinfo') { S.tab = 'info'; S.info = b.dataset.v; showTab() }
   else if (a === 'imode') { S.info = b.dataset.v; paintInfo() }
-  else if (a === 'iday') { S.iday = +b.dataset.v; paintInfo() }
+  else if (a === 'iday') { S.dir = ''; S.iday = +b.dataset.v; paintInfo() }
+  else if (a === 'sharemenu') { const t = info.menuText(S); if (!t) return
+    if (navigator.share) navigator.share({ text: t }).catch(() => {}); else window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener') }
   else if (a === 'editmenu') openDash()
   else if (a === 'alldays') { document.querySelectorAll('input[name="mf_ds"]').forEach(i => { i.checked = true }); if (!S.mfDirty) info.fillMenuForm(S) }
   else if (a === 'savemenu') {
@@ -305,6 +307,14 @@ async function loadInfo() {
   paintInfo()
 }
 function openDash() { S.mfDirty = false; show(info.menuForm(S)); info.fillMenuForm(S) }
+// Swipe left or right on the menu to change the day.
+let sw = null
+document.addEventListener('touchstart', e => { sw = S.tab === 'info' && S.info === 'menu' && e.target.closest('#ibody') && !e.target.closest('select,.days,.chips') ? [e.touches[0].clientX, e.touches[0].clientY] : null }, { passive: true })
+document.addEventListener('touchend', e => {
+  if (!sw) return; const dx = e.changedTouches[0].clientX - sw[0], dy = e.changedTouches[0].clientY - sw[1]; sw = null
+  if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.6) return
+  S.dir = dx < 0 ? 'to-left' : 'to-right'; S.iday = info.nextDay(S.iday, dx < 0 ? 1 : -1); paintInfo()
+}, { passive: true })
 function paintInfo() { $('#imode').innerHTML = info.modeChips(S); $('#ibody').innerHTML = S.info === 'menu' ? info.menuView(S) : info.contactsView(S) }
 
 // "+" button: login chahiye, phir current section ka apna form (HOOKS.add)
